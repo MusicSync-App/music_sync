@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'radio_station.dart';
+import '../remote/ethnic_sync.dart';
 
 const String _kFavoritesKey = 'radio_favorites';
 
@@ -30,6 +32,7 @@ class RadioFavorites extends ChangeNotifier {
     }
     _stations = loaded;
     notifyListeners();
+    unawaited(_mergeRemote());
   }
 
   Future<void> _save() async {
@@ -47,7 +50,19 @@ class RadioFavorites extends ChangeNotifier {
     }
     notifyListeners();
     await _save();
+    unawaited(EthnicSync.pushFavorite(station, added));
     return added;
+  }
+
+  /// Favoritele puse în Ethnic House (sau pe alt dispozitiv, cu același cont Google) care lipsesc aici.
+  Future<void> _mergeRemote() async {
+    final remote = await EthnicSync.remoteFavorites();
+    final have = {for (final s in _stations) s.streamUrl};
+    final missing = remote.where((r) => !have.contains(r.streamUrl)).toList();
+    if (missing.isEmpty) return;
+    _stations = [..._stations, ...missing];
+    notifyListeners();
+    await _save();
   }
 
   Future<void> reorder(int oldIndex, int newIndex) async {

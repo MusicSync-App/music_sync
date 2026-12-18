@@ -16,6 +16,7 @@ import 'disk_cache.dart';
 import 'pcm_audio.dart';
 import 'shazam_client.dart';
 import 'shazam_signature.dart';
+import '../remote/ethnic_sync.dart';
 
 const String _kHistoryKey = 'song_recognition_history';
 const int _kMaxHistory = 200;
@@ -157,6 +158,12 @@ class SongRecognizer {
   static Future<void> addToHistory(RecognizedSong song) async {
     final history = await loadHistory();
     history.insert(0, song);
+    await saveHistory(history);
+    // și în contul tău: apare și la radioul din casele Ethnic House
+    unawaited(EthnicSync.pushSong(song));
+  }
+
+  static Future<void> saveHistory(List<RecognizedSong> history) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setStringList(
       _kHistoryKey,

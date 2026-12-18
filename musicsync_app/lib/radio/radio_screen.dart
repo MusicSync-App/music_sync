@@ -26,6 +26,7 @@ import '../youtube/playlist_save_logic.dart' show SongQuery, parseNowPlaying;
 import 'song_recognizer.dart';
 import 'station_clusters.dart';
 import 'stream_finder.dart';
+import '../remote/ethnic_sync.dart';
 
 /// Lista mondială de posturi se reîmprospătează automat (pe Wi-Fi) după atâtea zile.
 const Duration _kWorldRefreshAge = Duration(days: 7);
@@ -210,6 +211,10 @@ class _RadioScreenState extends State<RadioScreen> with SingleTickerProviderStat
 
     _manualStations = await _repo.loadManualStations();
     _history = await SongRecognizer.loadHistory();
+    // melodiile găsite în Ethnic House (același cont Google) vin și ele în istoric
+    EthnicSync.syncHistory().then((h) {
+      if (h != null && mounted) setState(() => _history = h);
+    });
     _locator = await CountryLocator.load();
     _places = await PlaceLocator.load();
 
