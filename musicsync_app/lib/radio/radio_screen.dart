@@ -121,6 +121,8 @@ class _RadioScreenState extends State<RadioScreen> with SingleTickerProviderStat
   // Hartă
   bool _mapReady = false;
   bool _centeredOnUser = false;
+  bool _centeredOnLastRadio = false;
+  LastPlayedRadio? _lastPlayedRadio;
   bool _prefetching = false;
   bool _prefetchCancelled = false;
   int _prefetchDone = 0;
@@ -221,6 +223,35 @@ class _RadioScreenState extends State<RadioScreen> with SingleTickerProviderStat
     final world = await _repo.loadWorldCache();
     _worldStations = world.stations;
     _worldFetchedAt = world.fetchedAt;
+
+    // Încărcăm mai întâi ultimul post de radio ascultat ca harta să se
+    // poziționeze direct pe el la deschiderea cardului Radio & Shazam.
+    final remembered = await _repo.loadLastPlayedRadio();
+    if (remembered != null && mounted) {
+      LastPlayedRadio resolved = remembered;
+      if (!resolved.hasLocation) {
+        final placed = _places?.place(resolved.station);
+        if (placed != null && placed.hasLocation) {
+          resolved = LastPlayedRadio(
+            station: placed,
+            lat: placed.lat,
+            lon: placed.lon,
+            zoom: resolved.zoom,
+            playedAt: resolved.playedAt,
+          );
+        }
+      }
+      setState(() => _lastPlayedRadio = resolved);
+      if (!_focusPending) {
+        _centerMapOnPreferredRadio();
+      }
+      final radioCountry = resolved.station.countryCode.isNotEmpty
+          ? resolved.station.countryCode.toUpperCase()
+          : (resolved.hasLocation ? _locator?.lookup(resolved.lat!, resolved.lon!)?.code : null);
+      if (radioCountry != null && radioCountry.isNotEmpty) {
+        unawaited(_ensureCountryLoaded(radioCountry, fetch: !_isOffline));
+      }
+    }
 
     final last = await _repo.loadLastPosition();
     if (last != null) _setPosition(last.$1, last.$2, live: false);
@@ -364,6 +395,14 @@ class _RadioScreenState extends State<RadioScreen> with SingleTickerProviderStat
     for (final s in [..._remoteStations, ..._manualStations]) {
       if (s.hasLocation) byUuid.putIfAbsent(s.uuid, () => s);
     }
+    final lastStation = _lastPlayedRadio?.locatedStation;
+    if (lastStation != null && lastStation.hasLocation) {
+      byUuid.putIfAbsent(lastStation.uuid, () => lastStation);
+    }
+    final activeStation = GlobalAudioState.instance.currentRadio;
+    if (activeStation != null && activeStation.hasLocation) {
+      byUuid.putIfAbsent(activeStation.uuid, () => activeStation);
+    }
     _mapStations = byUuid.values.toList();
     _recluster();
   }
@@ -398,11 +437,42 @@ class _RadioScreenState extends State<RadioScreen> with SingleTickerProviderStat
       _hasLiveFix = _hasLiveFix || live;
       if (country != null) _country = country;
     });
-    // Prima poziție (chiar și cea veche) centrează harta, apoi doar fix-urile GPS noi.
-    if (_mapReady && (live || !_centeredOnUser)) {
+    // Prima poziție (chiar și cea veche) centrează harta, apoi doar fix-urile GPS noi,
+    // DAR nu suprascriem centrarea pe ultimul post de radio ascultat.
+    if (_mapReady && !_centeredOnLastRadio && (live || !_centeredOnUser)) {
       _centeredOnUser = true;
       _mapController.move(LatLng(lat, lon), max(_mapController.camera.zoom, 9));
     }
+  }
+
+  /// Coordonatele postului care rulează acum sau ale ultimului post ascultat.
+  ({double lat, double lon, double zoom})? _preferredRadioCenter() {
+    final audio = GlobalAudioState.instance;
+    if (audio.radioMapContext != null) return audio.radioMapContext;
+    final current = audio.currentRadio;
+    if (current != null && current.hasLocation) {
+      return (lat: current.lat!, lon: current.lon!, zoom: 11.0);
+    }
+    final last = _lastPlayedRadio;
+    if (last != null && last.hasLocation) {
+      return (lat: last.lat!, lon: last.lon!, zoom: last.zoom);
+    }
+    return null;
+  }
+
+  /// Centrează harta direct pe ultimul post de radio (sau pe cel care rulează).
+  bool _centerMapOnPreferredRadio() {
+    final target = _preferredRadioCenter();
+    if (target == null) return false;
+    _centeredOnLastRadio = true;
+    _centeredOnUser = true;
+    if (_mapReady) {
+      _mapController.move(LatLng(target.lat, target.lon), target.zoom);
+      _reclusterTimer?.cancel();
+      _recluster();
+      _scheduleCountryLoad();
+    }
+    return true;
   }
 
   /// Revenit în aplicație (ex. din Setări) — reverificăm în tăcere, fără
@@ -567,6 +637,7 @@ class _RadioScreenState extends State<RadioScreen> with SingleTickerProviderStat
   /// Butonul "Poziția mea": centrează imediat pe poziția cunoscută și cere
   /// una nouă; spune mereu ce se întâmplă.
   Future<void> _goToMyLocation() async {
+    _centeredOnLastRadio = false;
     if (_locationServiceOff || _permissionDenied) {
       // Cerut explicit de utilizator -> avem voie să întrebăm.
       await _locate(userInitiated: true);
@@ -642,14 +713,62 @@ class _RadioScreenState extends State<RadioScreen> with SingleTickerProviderStat
       return;
     }
     unawaited(_ensureBackgroundPlaybackAllowed());
+    // Rezolvăm coordonatele postului ca să-l putem regăsi direct pe hartă data viitoare.
+    double? targetLat;
+    double? targetLon;
+    double targetZoom = 11.0;
+    RadioStation stationForSave = station;
+
+    if (fromCluster != null) {
+      targetLat = fromCluster.lat;
+      targetLon = fromCluster.lon;
+      if (_mapReady) {
+        targetZoom = _mapController.camera.zoom.clamp(8.5, 15.0).toDouble();
+      }
+    } else if (station.hasLocation) {
+      targetLat = station.lat;
+      targetLon = station.lon;
+    } else {
+      final existing = _mapStations.where((s) => s.uuid == station.uuid && s.hasLocation).firstOrNull;
+      if (existing != null) {
+        targetLat = existing.lat;
+        targetLon = existing.lon;
+        stationForSave = existing;
+      } else {
+        final placed = _places?.place(station);
+        if (placed != null && placed.hasLocation) {
+          targetLat = placed.lat;
+          targetLon = placed.lon;
+          stationForSave = placed;
+        }
+      }
+    }
+
+    final mapCtx = (targetLat != null && targetLon != null)
+        ? (lat: targetLat, lon: targetLon, zoom: targetZoom)
+        : null;
+
     try {
       unawaited(_repo.reportClick(station));
       await GlobalAudioState.instance.playRadio(
         station,
-        mapContext: fromCluster != null && _mapReady
-            ? (lat: fromCluster.lat, lon: fromCluster.lon, zoom: _mapController.camera.zoom)
-            : null,
+        mapContext: mapCtx,
       );
+      final remembered = LastPlayedRadio(
+        station: stationForSave,
+        lat: targetLat,
+        lon: targetLon,
+        zoom: targetZoom,
+        playedAt: DateTime.now(),
+      );
+      if (mounted) {
+        setState(() {
+          _lastPlayedRadio = remembered;
+          if (remembered.hasLocation) _centeredOnLastRadio = true;
+        });
+        _rebuildMapStations();
+      }
+      unawaited(_repo.saveLastPlayedRadio(remembered));
     } catch (e) {
       _showSnack('Stream indisponibil pentru "${station.name}": $e');
     }
@@ -1364,14 +1483,20 @@ class _RadioScreenState extends State<RadioScreen> with SingleTickerProviderStat
     final theme = Theme.of(context);
     final audio = Provider.of<GlobalAudioState>(context);
     final playingUuid = audio.currentRadio?.uuid;
+    final lastRadioUuid = _lastPlayedRadio?.station.uuid;
+    final preferredRadio = _preferredRadioCenter();
 
     return Stack(
       children: [
         FlutterMap(
           mapController: _mapController,
           options: MapOptions(
-            initialCenter: _lat != null ? LatLng(_lat!, _lon!) : _kDefaultCenter,
-            initialZoom: _lat != null ? 9 : 6,
+            initialCenter: preferredRadio != null
+                ? LatLng(preferredRadio.lat, preferredRadio.lon)
+                : (_lat != null ? LatLng(_lat!, _lon!) : _kDefaultCenter),
+            initialZoom: preferredRadio != null
+                ? preferredRadio.zoom
+                : (_lat != null ? 9 : 6),
             minZoom: 2,
             maxZoom: 18,
             // Fără rotire: la pinch-zoom harta se rotea și nordul nu mai era sus.
@@ -1380,11 +1505,13 @@ class _RadioScreenState extends State<RadioScreen> with SingleTickerProviderStat
             ),
             onMapReady: () {
               _mapReady = true;
-              _centeredOnUser = _lat != null; // creată deja centrată pe poziție
-              _recluster();
+              _centeredOnUser = _lat != null || preferredRadio != null;
               if (_focusPending) {
                 _centeredOnUser = true;
+                _centeredOnLastRadio = true;
                 _focusPlayingStation();
+              } else if (!_centerMapOnPreferredRadio()) {
+                _recluster();
               }
             },
             onPositionChanged: (camera, hasGesture) {
@@ -1401,7 +1528,7 @@ class _RadioScreenState extends State<RadioScreen> with SingleTickerProviderStat
             ),
             MarkerLayer(
               markers: [
-                for (final cluster in _clusters) _clusterMarker(cluster, playingUuid, theme),
+                for (final cluster in _clusters) _clusterMarker(cluster, playingUuid, lastRadioUuid, theme),
                 if (_showUserPosition)
                   Marker(
                     point: LatLng(_lat!, _lon!),
@@ -1423,6 +1550,95 @@ class _RadioScreenState extends State<RadioScreen> with SingleTickerProviderStat
             ),
           ],
         ),
+        if (_lastPlayedRadio != null && audio.currentRadio == null)
+          Positioned(
+            left: 12,
+            right: 72,
+            bottom: 36,
+            child: Align(
+              alignment: Alignment.bottomLeft,
+              child: Material(
+                elevation: 4,
+                borderRadius: BorderRadius.circular(14),
+                color: theme.colorScheme.surface.withValues(alpha: 0.94),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(14),
+                  onTap: () {
+                    final last = _lastPlayedRadio;
+                    if (last == null) return;
+                    if (last.hasLocation && _mapReady) {
+                      _centeredOnLastRadio = true;
+                      _mapController.move(LatLng(last.lat!, last.lon!), last.zoom);
+                      _reclusterTimer?.cancel();
+                      _recluster();
+                    }
+                    final cluster = _clusters
+                        .where((c) => c.stations.any((s) => s.uuid == last.station.uuid))
+                        .firstOrNull;
+                    if (cluster != null && cluster.stations.length > 1) {
+                      _showClusterSheet(cluster, focusUuid: last.station.uuid);
+                    } else {
+                      _showStationSheet(last.locatedStation);
+                    }
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: theme.colorScheme.primary.withValues(alpha: 0.65),
+                        width: 1.5,
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.radio, size: 18, color: theme.colorScheme.primary),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Ultimul radio',
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: theme.colorScheme.primary,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              Text(
+                                _lastPlayedRadio!.station.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        IconButton(
+                          visualDensity: VisualDensity.compact,
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                          tooltip: 'Pornește ${_lastPlayedRadio!.station.name}',
+                          icon: Icon(Icons.play_circle_fill, color: theme.colorScheme.primary, size: 26),
+                          onPressed: () {
+                            final last = _lastPlayedRadio;
+                            if (last == null) return;
+                            final cluster = last.hasLocation
+                                ? StationCluster([last.locatedStation], last.lat!, last.lon!)
+                                : null;
+                            _play(last.locatedStation, fromCluster: cluster);
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
         Positioned(
           right: 12,
           bottom: 36,
@@ -1490,26 +1706,42 @@ class _RadioScreenState extends State<RadioScreen> with SingleTickerProviderStat
     );
   }
 
-  Marker _clusterMarker(StationCluster cluster, String? playingUuid, ThemeData theme) {
+  Marker _clusterMarker(StationCluster cluster, String? playingUuid, String? lastRadioUuid, ThemeData theme) {
     final primary = theme.colorScheme.primary;
+    final accent = theme.colorScheme.secondary;
     final hasPlaying = playingUuid != null && cluster.stations.any((s) => s.uuid == playingUuid);
+    final hasLastPlayed = !hasPlaying &&
+        lastRadioUuid != null &&
+        cluster.stations.any((s) => s.uuid == lastRadioUuid);
 
     if (cluster.stations.length == 1) {
       final s = cluster.stations.first;
       return Marker(
         point: LatLng(cluster.lat, cluster.lon),
-        width: 34,
-        height: 34,
+        width: hasLastPlayed ? 38 : 34,
+        height: hasLastPlayed ? 38 : 34,
         child: GestureDetector(
           onTap: () => _showStationSheet(s),
           child: Container(
             decoration: BoxDecoration(
-              color: hasPlaying ? primary : Colors.white,
+              color: hasPlaying ? primary : (hasLastPlayed ? accent : Colors.white),
               shape: BoxShape.circle,
-              border: Border.all(color: primary, width: 2),
-              boxShadow: const [BoxShadow(color: Colors.black38, blurRadius: 4)],
+              border: Border.all(
+                color: hasLastPlayed ? Colors.white : primary,
+                width: hasLastPlayed ? 2.5 : 2,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: hasLastPlayed ? accent.withValues(alpha: 0.85) : Colors.black38,
+                  blurRadius: hasLastPlayed ? 9 : 4,
+                ),
+              ],
             ),
-            child: Icon(Icons.radio, size: 18, color: hasPlaying ? Colors.white : primary),
+            child: Icon(
+              Icons.radio,
+              size: 18,
+              color: (hasPlaying || hasLastPlayed) ? Colors.white : primary,
+            ),
           ),
         ),
       );
@@ -1518,6 +1750,7 @@ class _RadioScreenState extends State<RadioScreen> with SingleTickerProviderStat
     // Punct de oraș ca în Radio Garden: mai mare cu cât are mai multe posturi.
     final count = cluster.stations.length;
     final size = 26.0 + min(26.0, log(count) * 7);
+    final highlighted = hasPlaying || hasLastPlayed;
     return Marker(
       point: LatLng(cluster.lat, cluster.lon),
       width: size,
@@ -1528,9 +1761,15 @@ class _RadioScreenState extends State<RadioScreen> with SingleTickerProviderStat
           decoration: BoxDecoration(
             color: primary.withValues(alpha: 0.88),
             shape: BoxShape.circle,
-            border: Border.all(color: hasPlaying ? Colors.white : Colors.white70, width: hasPlaying ? 3 : 1.5),
+            border: Border.all(
+              color: hasPlaying ? Colors.white : (hasLastPlayed ? accent : Colors.white70),
+              width: highlighted ? 3 : 1.5,
+            ),
             boxShadow: [
-              BoxShadow(color: hasPlaying ? primary : Colors.black38, blurRadius: hasPlaying ? 12 : 4),
+              BoxShadow(
+                color: hasPlaying ? primary : (hasLastPlayed ? accent : Colors.black38),
+                blurRadius: highlighted ? 12 : 4,
+              ),
             ],
           ),
           child: Center(

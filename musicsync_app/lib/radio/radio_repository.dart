@@ -17,6 +17,7 @@ enum StationSort { nearby, popular, votes, trending }
 const String _kManualStationsKey = 'radio_manual_stations';
 const String _kLastLatKey = 'radio_last_lat';
 const String _kLastLonKey = 'radio_last_lon';
+const String _kLastPlayedRadioKey = 'radio_last_played_v1';
 
 /// Raza pentru posturile "din apropiere" (Radio Browser nu are date despre
 /// puterea emițătoarelor, deci aproximăm acoperirea doar după distanță).
@@ -26,6 +27,60 @@ class CachedStations {
   final List<RadioStation> stations;
   final DateTime? fetchedAt;
   const CachedStations(this.stations, this.fetchedAt);
+}
+
+/// Ultimul post de radio ascultat, împreună cu poziția și zoom-ul lui pe hartă,
+/// pentru a redeschide cardul Radio & Shazam direct în acel loc.
+class LastPlayedRadio {
+  final RadioStation station;
+  final double? lat;
+  final double? lon;
+  final double zoom;
+  final DateTime? playedAt;
+
+  const LastPlayedRadio({
+    required this.station,
+    this.lat,
+    this.lon,
+    this.zoom = 11.0,
+    this.playedAt,
+  });
+
+  bool get hasLocation => lat != null && lon != null;
+
+  /// Copie a postului cu coordonatele memorate atașate (dacă postul nu le avea deja).
+  RadioStation get locatedStation {
+    if (station.hasLocation || !hasLocation) return station;
+    return station.withLocation(lat!, lon!, LocationPrecision.city);
+  }
+
+  Map<String, dynamic> toJson() => {
+        'station': station.toJson(),
+        'lat': lat,
+        'lon': lon,
+        'zoom': zoom,
+        if (playedAt != null) 'playedAt': playedAt!.toUtc().toIso8601String(),
+      };
+
+  factory LastPlayedRadio.fromJson(Map<String, dynamic> json) {
+    final rawStation = json['station'];
+    if (rawStation is! Map) {
+      throw const FormatException('Missing station in LastPlayedRadio');
+    }
+    final station = RadioStation.fromJson(Map<String, dynamic>.from(rawStation));
+    final lat = (json['lat'] as num?)?.toDouble() ?? station.lat;
+    final lon = (json['lon'] as num?)?.toDouble() ?? station.lon;
+    final zoomRaw = (json['zoom'] as num?)?.toDouble() ?? 11.0;
+    final zoom = zoomRaw.clamp(4.0, 16.0).toDouble();
+    final playedAt = DateTime.tryParse(json['playedAt'] as String? ?? '');
+    return LastPlayedRadio(
+      station: station,
+      lat: lat,
+      lon: lon,
+      zoom: zoom,
+      playedAt: playedAt,
+    );
+  }
 }
 
 class RadioRepository {
@@ -374,6 +429,28 @@ class RadioRepository {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setDouble(_kLastLatKey, lat);
     await prefs.setDouble(_kLastLonKey, lon);
+  }
+
+  // ── Ultimul post de radio ascultat ────────────────────────────────────────
+
+  Future<LastPlayedRadio?> loadLastPlayedRadio() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_kLastPlayedRadioKey);
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) return null;
+      final item = LastPlayedRadio.fromJson(Map<String, dynamic>.from(decoded));
+      if (item.station.uuid.isEmpty || item.station.streamUrl.isEmpty) return null;
+      return item;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> saveLastPlayedRadio(LastPlayedRadio last) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_kLastPlayedRadioKey, jsonEncode(last.toJson()));
   }
 }
 
