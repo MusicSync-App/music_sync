@@ -85,7 +85,13 @@ class CostumeButtonTheme {
     required this.motif,
   });
 
-  String get displayLabel => nativeName.isNotEmpty ? nativeName : costumeName;
+  String get displayLabel {
+    if (nativeName.isEmpty) return costumeName;
+    if (costumeName.isEmpty || nativeName.toLowerCase() == costumeName.toLowerCase()) {
+      return nativeName;
+    }
+    return '$nativeName · $costumeName';
+  }
 
   /// Background suitable for icon buttons where icons may expect a dark/rich fill.
   Color get iconFill => background.computeLuminance() > 0.5 ? accent : background;

@@ -47,7 +47,7 @@ void main() {
     });
     expect(parsed.country, 'bosnia');
     expect(parsed.costumeId, 'fermen-costume');
-    expect(parsed.displayLabel, 'Fermen i \u0161areni pojas');
+    expect(parsed.displayLabel, 'Fermen i \u0161areni pojas \u00b7 Fermen and \u0161areni pojas');
     expect(parsed.background, const Color(0xFF1A2A4A));
     expect(parsed.border, const Color(0xFFD4A843));
     expect(parsed.pattern, 'braid');
