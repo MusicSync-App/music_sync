@@ -145,9 +145,10 @@ class ThemeProvider extends ChangeNotifier {
                 foregroundColor: costume.foreground,
                 disabledBackgroundColor: costume.background.withValues(alpha: 0.45),
                 disabledForegroundColor: costume.foreground.withValues(alpha: 0.55),
-                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-                elevation: 2,
-                shape: TraditionalButtonBorder(theme: costume, borderRadius: 12),
+                textStyle: const TextStyle(fontWeight: FontWeight.w700, letterSpacing: 0.2),
+                padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
+                elevation: 3,
+                shape: TraditionalButtonBorder(theme: costume, borderRadius: 13),
               ),
             ),
       filledButtonTheme: costume == null
@@ -158,36 +159,39 @@ class ThemeProvider extends ChangeNotifier {
                 foregroundColor: costume.foreground,
                 disabledBackgroundColor: costume.background.withValues(alpha: 0.45),
                 disabledForegroundColor: costume.foreground.withValues(alpha: 0.55),
-                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-                shape: TraditionalButtonBorder(theme: costume, borderRadius: 12),
+                textStyle: const TextStyle(fontWeight: FontWeight.w700, letterSpacing: 0.2),
+                padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
+                shape: TraditionalButtonBorder(theme: costume, borderRadius: 13),
               ),
             ),
       outlinedButtonTheme: costume == null
           ? null
           : OutlinedButtonThemeData(
               style: OutlinedButton.styleFrom(
-                backgroundColor: costume.background.withValues(alpha: 0.18),
+                backgroundColor: costume.background.withValues(alpha: 0.22),
                 foregroundColor: onSurface,
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+                textStyle: const TextStyle(fontWeight: FontWeight.w600),
+                padding: const EdgeInsets.symmetric(horizontal: 19, vertical: 13),
                 side: BorderSide.none,
-                shape: TraditionalButtonBorder(theme: costume, borderRadius: 12, subtle: true),
+                shape: TraditionalButtonBorder(theme: costume, borderRadius: 13, subtle: true),
               ),
             ),
       textButtonTheme: costume == null
           ? null
           : TextButtonThemeData(
               style: TextButton.styleFrom(
-                backgroundColor: costume.background.withValues(alpha: 0.14),
+                backgroundColor: costume.background.withValues(alpha: 0.16),
                 foregroundColor: onSurface,
-                padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
-                shape: TraditionalButtonBorder(theme: costume, borderRadius: 10, subtle: true),
+                textStyle: const TextStyle(fontWeight: FontWeight.w600),
+                padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
+                shape: TraditionalButtonBorder(theme: costume, borderRadius: 11, subtle: true),
               ),
             ),
       iconButtonTheme: costume == null
           ? null
           : IconButtonThemeData(
               style: IconButton.styleFrom(
-                backgroundColor: costume.iconFill.withValues(alpha: 0.82),
+                backgroundColor: costume.iconFill.withValues(alpha: 0.90),
                 foregroundColor: costume.iconForeground,
                 disabledBackgroundColor: costume.iconFill.withValues(alpha: 0.35),
                 disabledForegroundColor: costume.iconForeground.withValues(alpha: 0.45),
@@ -204,7 +208,14 @@ class ThemeProvider extends ChangeNotifier {
           : FloatingActionButtonThemeData(
               backgroundColor: costume.background,
               foregroundColor: costume.foreground,
+              elevation: 4,
               shape: TraditionalButtonBorder(theme: costume, borderRadius: 16, compact: true),
+            ),
+      popupMenuTheme: costume == null
+          ? null
+          : PopupMenuThemeData(
+              color: surface,
+              shape: TraditionalButtonBorder(theme: costume, borderRadius: 14, subtle: true),
             ),
       segmentedButtonTheme: costume == null
           ? null

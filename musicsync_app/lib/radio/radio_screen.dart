@@ -1333,7 +1333,10 @@ class _RadioScreenState extends State<RadioScreen> with SingleTickerProviderStat
             ),
             if (locationBlocked)
               FilledButton.icon(
-                style: FilledButton.styleFrom(backgroundColor: Colors.orange, foregroundColor: Colors.black),
+                style: FilledButton.styleFrom(
+                  backgroundColor: Colors.orange,
+                  foregroundColor: Colors.black,
+                ),
                 icon: const Icon(Icons.location_on, size: 18),
                 label: const Text('Pornește'),
                 // Permisiune: întrebăm doar acum, la apăsare (sau trimitem în

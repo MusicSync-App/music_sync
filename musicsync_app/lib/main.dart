@@ -929,7 +929,7 @@ class _MainHubScreenState extends State<MainHubScreen> with WidgetsBindingObserv
                         child: Text('Alege Tema', textAlign: TextAlign.center, style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
                       ),
                       IconButton(
-                        icon: const Icon(Icons.add_location_alt, color: Colors.white),
+                        icon: const Icon(Icons.add_location_alt),
                         tooltip: 'Adaugă țară',
                         onPressed: () => _openAddCountry(ctx),
                       ),
@@ -1050,19 +1050,27 @@ class _MainHubScreenState extends State<MainHubScreen> with WidgetsBindingObserv
                                             final costume = CostumeThemeStore.instance.forTheme(id, themeName: name);
                                             if (costume == null) return const SizedBox.shrink();
                                             return Container(
-                                              constraints: const BoxConstraints(maxWidth: 190),
-                                              margin: const EdgeInsets.only(top: 3),
-                                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                                              decoration: BoxDecoration(
-                                                color: costume.background.withValues(alpha: 0.9),
-                                                borderRadius: BorderRadius.circular(8),
-                                                border: Border.all(color: costume.border, width: 1.1),
+                                              constraints: const BoxConstraints(maxWidth: 230),
+                                              margin: const EdgeInsets.only(top: 4),
+                                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                                              decoration: ShapeDecoration(
+                                                color: costume.background.withValues(alpha: 0.94),
+                                                shape: TraditionalButtonBorder(theme: costume, borderRadius: 9, compact: true),
                                               ),
-                                              child: Text(
-                                                'Costum: ${costume.displayLabel}',
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                                style: TextStyle(color: costume.foreground, fontSize: 10.5, fontWeight: FontWeight.w600),
+                                              child: Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  CostumeMiniFigure(theme: costume, width: 18, height: 26),
+                                                  const SizedBox(width: 6),
+                                                  Flexible(
+                                                    child: Text(
+                                                      costume.displayLabel,
+                                                      maxLines: 1,
+                                                      overflow: TextOverflow.ellipsis,
+                                                      style: TextStyle(color: costume.foreground, fontSize: 10.5, fontWeight: FontWeight.w700),
+                                                    ),
+                                                  ),
+                                                ],
                                               ),
                                             );
                                           }),
@@ -1070,24 +1078,39 @@ class _MainHubScreenState extends State<MainHubScreen> with WidgetsBindingObserv
                                         const Spacer(),
                                         if (isSelected) Container(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6), decoration: BoxDecoration(color: accent, borderRadius: BorderRadius.circular(20)), child: const Text('Activ', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold))),
                                         const SizedBox(width: 8),
-                                        IconButton.filled(
-                                          style: IconButton.styleFrom(backgroundColor: Colors.black54),
-                                          icon: const Icon(Icons.add_a_photo, color: Colors.white, size: 20),
-                                          tooltip: 'Poze $name',
-                                          onPressed: () => Navigator.push(
-                                            ctx,
-                                            MaterialPageRoute(builder: (_) => ThemePhotosScreen(theme: appThemes[id]!)),
-                                          ),
-                                        ),
-                                        if (userSpec != null) ...[
-                                          const SizedBox(width: 4),
-                                          IconButton.filled(
-                                            style: IconButton.styleFrom(backgroundColor: Colors.black54),
-                                            icon: const Icon(Icons.more_vert, color: Colors.white, size: 20),
-                                            tooltip: 'Editează / șterge $name',
-                                            onPressed: () => _showUserThemeActions(ctx, userSpec),
-                                          ),
-                                        ],
+                                        Builder(builder: (_) {
+                                          final c = CostumeThemeStore.instance.forTheme(id, themeName: name);
+                                          final overlayStyle = c == null
+                                              ? IconButton.styleFrom(backgroundColor: Colors.black54)
+                                              : IconButton.styleFrom(
+                                                  backgroundColor: c.iconFill.withValues(alpha: 0.88),
+                                                  foregroundColor: c.iconForeground,
+                                                  shape: TraditionalButtonBorder(theme: c, borderRadius: 12, compact: true),
+                                                );
+                                          return Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              IconButton.filled(
+                                                style: overlayStyle,
+                                                icon: const Icon(Icons.add_a_photo, size: 20),
+                                                tooltip: 'Poze $name',
+                                                onPressed: () => Navigator.push(
+                                                  ctx,
+                                                  MaterialPageRoute(builder: (_) => ThemePhotosScreen(theme: appThemes[id]!)),
+                                                ),
+                                              ),
+                                              if (userSpec != null) ...[
+                                                const SizedBox(width: 6),
+                                                IconButton.filled(
+                                                  style: overlayStyle,
+                                                  icon: const Icon(Icons.more_vert, size: 20),
+                                                  tooltip: 'Editează / șterge $name',
+                                                  onPressed: () => _showUserThemeActions(ctx, userSpec),
+                                                ),
+                                              ],
+                                            ],
+                                          );
+                                        }),
                                       ],
                                     ),
                                   ),
@@ -1253,7 +1276,19 @@ class _MainHubScreenState extends State<MainHubScreen> with WidgetsBindingObserv
                         ),
                       ),
                     ],
-                    const SizedBox(height: 32),
+                    if (themeProvider.currentCostumeTheme != null) ...[
+                      const SizedBox(height: 16),
+                      AnimatedBuilder(
+                        animation: CostumeThemeStore.instance,
+                        builder: (context, _) => TraditionalCostumeBanner(
+                          theme: themeProvider.currentCostumeTheme!,
+                          countryLabel: currentCountryTheme.name,
+                          syncing: CostumeThemeStore.instance.syncing,
+                          onRefresh: () => CostumeThemeStore.instance.sync(force: true),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 22),
 
                     // CARD 1: DOWNLOADER & SYNC
                     _HubCard(
@@ -1350,37 +1385,66 @@ class _HubCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = offline ? Colors.grey : color;
+    final costume = Provider.of<ThemeProvider>(context).currentCostumeTheme;
+    final accent = offline ? Colors.grey : (costume?.border ?? color);
+    final cardShape = costume != null && !offline
+        ? TraditionalButtonBorder(theme: costume, borderRadius: 18)
+        : RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+            side: BorderSide(color: accent, width: 2),
+          );
+    final surfaceColor = costume != null && !offline
+        ? Color.alphaBlend(costume.background.withValues(alpha: 0.20), Theme.of(context).colorScheme.surface)
+        : null;
     return Center(
       child: Container(
         constraints: const BoxConstraints(maxWidth: 800),
         height: height,
         child: Card(
-          elevation: 4,
+          elevation: 5,
+          color: surfaceColor,
           clipBehavior: Clip.antiAlias,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-            side: BorderSide(color: accent, width: 2),
-          ),
+          shape: cardShape,
           child: Stack(
             fit: StackFit.expand,
             children: [
+              if (costume != null && !offline)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  top: 0,
+                  child: TraditionalTextileBand(theme: costume, height: 11),
+                ),
               InkWell(
                 onTap: offline ? null : onTap,
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 16.0, horizontal: 16.0),
+                  padding: EdgeInsets.fromLTRB(18, costume != null && !offline ? 20 : 16, 18, 14),
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(icon, size: 50, color: accent),
+                      Container(
+                        width: 60,
+                        height: 60,
+                        decoration: costume != null && !offline
+                            ? ShapeDecoration(
+                                color: costume.iconFill,
+                                shape: TraditionalButtonBorder(theme: costume, borderRadius: 16, compact: true),
+                              )
+                            : null,
+                        child: Icon(
+                          icon,
+                          size: costume != null && !offline ? 32 : 50,
+                          color: costume != null && !offline ? costume.iconForeground : accent,
+                        ),
+                      ),
                       const SizedBox(height: 10),
                       Text(
                         title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: offline ? Colors.grey : null),
+                        style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: offline ? Colors.grey : null),
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: 3),
                       Text(
                         subtitle,
                         textAlign: TextAlign.center,
@@ -1388,7 +1452,7 @@ class _HubCard extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: offline ? Colors.grey : Theme.of(context).colorScheme.onSurfaceVariant,
-                          fontSize: 13,
+                          fontSize: 12.5,
                         ),
                       ),
                     ],
@@ -1472,55 +1536,68 @@ class PersistentBottomMiniPlayer extends StatelessWidget {
               ),
             );
           },
-          child: Container(
-            decoration: BoxDecoration(
-              color: theme.cardColor,
-              boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 10, offset: Offset(0, -3))],
-              border: Border(top: BorderSide(color: theme.colorScheme.primary, width: 2)),
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: Row(
-              children: [
-                Icon(radio != null ? Icons.radio : Icons.music_note, color: theme.colorScheme.primary),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        titleText,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                      ),
-                      Text(
-                        subtitleText,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(color: theme.colorScheme.secondary, fontSize: 11, fontWeight: FontWeight.bold),
-                      ),
-                    ],
+          child: Builder(builder: (context) {
+            final costume = Provider.of<ThemeProvider>(context).currentCostumeTheme;
+            return Container(
+              decoration: BoxDecoration(
+                color: theme.cardColor,
+                boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 10, offset: Offset(0, -3))],
+                border: costume == null ? Border(top: BorderSide(color: theme.colorScheme.primary, width: 2)) : null,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (costume != null) TraditionalTextileBand(theme: costume, height: 6),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    child: Row(
+                      children: [
+                        Icon(radio != null ? Icons.radio : Icons.music_note, color: costume?.border ?? theme.colorScheme.primary),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                titleText,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                              ),
+                              Text(
+                                subtitleText,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(color: theme.colorScheme.secondary, fontSize: 11, fontWeight: FontWeight.bold),
+                              ),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          icon: Icon(audioState.isPlaying ? Icons.pause : Icons.play_arrow),
+                          onPressed: () => audioState.togglePlayPause(),
+                        ),
+                        const SizedBox(width: 6),
+                        if (radio == null)
+                          IconButton(
+                            icon: const Icon(Icons.skip_next),
+                            onPressed: () => audioState.playNext(),
+                          )
+                        else
+                          FavoriteButton(station: radio),
+                        const SizedBox(width: 6),
+                        IconButton(
+                          icon: const Icon(Icons.close, size: 18),
+                          onPressed: () => audioState.stop(),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                IconButton(
-                  icon: Icon(audioState.isPlaying ? Icons.pause : Icons.play_arrow),
-                  onPressed: () => audioState.togglePlayPause(),
-                ),
-                if (radio == null)
-                  IconButton(
-                    icon: const Icon(Icons.skip_next),
-                    onPressed: () => audioState.playNext(),
-                  )
-                else
-                  FavoriteButton(station: radio),
-                IconButton(
-                  icon: const Icon(Icons.close, size: 18),
-                  onPressed: () => audioState.stop(),
-                ),
-              ],
-            ),
-          ),
+                ],
+              ),
+            );
+          }),
         );
       },
     );
@@ -2163,7 +2240,7 @@ class _PlaylistPlayerScreenState extends State<PlaylistPlayerScreen> {
         ),
         actions: [
           IconButton(
-            icon: Icon(_sortIcon(), color: Colors.white),
+            icon: Icon(_sortIcon()),
             tooltip: _sortTooltip(),
             onPressed: _toggleSortOrder,
           ),
@@ -2230,7 +2307,7 @@ class _PlaylistPlayerScreenState extends State<PlaylistPlayerScreen> {
                           prefixIcon: const Icon(Icons.search, color: Colors.white70, size: 20),
                           suffixIcon: _searchQuery.isNotEmpty 
                               ? IconButton(
-                                  icon: const Icon(Icons.clear, color: Colors.white70, size: 18),
+                                  icon: const Icon(Icons.clear, size: 18),
                                   onPressed: () {
                                     _searchController.clear();
                                     _searchQuery = "";
@@ -2289,19 +2366,30 @@ class _PlaylistPlayerScreenState extends State<PlaylistPlayerScreen> {
                                       ],
                                     ),
                                   ),
-                                  // Controale media compacte
+                                  // Controale media în tema costumului tradițional
                                   IconButton(
-                                    icon: const Icon(Icons.skip_previous, color: Colors.white, size: 24),
+                                    icon: const Icon(Icons.skip_previous, size: 22),
                                     onPressed: () => audioState.playPrevious(),
                                   ),
+                                  const SizedBox(width: 6),
+                                  Builder(builder: (_) {
+                                    final costume = themeProvider.currentCostumeTheme;
+                                    return IconButton(
+                                      style: costume == null
+                                          ? null
+                                          : IconButton.styleFrom(
+                                              backgroundColor: costume.background,
+                                              foregroundColor: costume.foreground,
+                                              minimumSize: const Size(48, 48),
+                                              shape: TraditionalButtonBorder(theme: costume, borderRadius: 16, compact: true),
+                                            ),
+                                      icon: Icon(audioState.isPlaying ? Icons.pause : Icons.play_arrow, size: 28),
+                                      onPressed: () => audioState.togglePlayPause(),
+                                    );
+                                  }),
+                                  const SizedBox(width: 6),
                                   IconButton(
-                                    icon: Icon(audioState.isPlaying ? Icons.pause_circle_filled : Icons.play_circle_filled),
-                                    color: moodColors.accentColor,
-                                    iconSize: 38,
-                                    onPressed: () => audioState.togglePlayPause(),
-                                  ),
-                                  IconButton(
-                                    icon: const Icon(Icons.skip_next, color: Colors.white, size: 24),
+                                    icon: const Icon(Icons.skip_next, size: 22),
                                     onPressed: () => audioState.playNext(),
                                   ),
                                 ],
@@ -2364,7 +2452,7 @@ class _PlaylistPlayerScreenState extends State<PlaylistPlayerScreen> {
                                           mainAxisSize: MainAxisSize.min,
                                           children: [
                                             IconButton(
-                                              icon: const Icon(Icons.remove_circle_outline, color: Colors.white54, size: 20),
+                                              icon: const Icon(Icons.remove_circle_outline, size: 20),
                                               tooltip: 'Elimină din playlist',
                                               onPressed: () => _confirmRemoveSong(file),
                                             ),
@@ -2391,7 +2479,7 @@ class _PlaylistPlayerScreenState extends State<PlaylistPlayerScreen> {
                                         moodColors: moodColors,
                                         key: ValueKey(file.path),
                                         trailing: IconButton(
-                                          icon: const Icon(Icons.remove_circle_outline, color: Colors.white54, size: 20),
+                                          icon: const Icon(Icons.remove_circle_outline, size: 20),
                                           tooltip: 'Elimină din playlist',
                                           onPressed: () => _confirmRemoveSong(file),
                                         ),
@@ -2942,10 +3030,11 @@ class _MusicSyncHomePageState extends State<MusicSyncHomePage> {
                                         children: [
                                           if (isCustomSaved && _syncingPlaylistId == null)
                                             IconButton(
-                                              icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
+                                              icon: const Icon(Icons.delete_outline),
                                               tooltip: 'Scoate din listă',
                                               onPressed: () => _removeCustomPlaylist(item.id!),
                                             ),
+                                          if (isCustomSaved && _syncingPlaylistId == null) const SizedBox(width: 6),
                                           isThisSyncing
                                               ? const Padding(
                                                   padding: EdgeInsets.all(12),
@@ -2955,7 +3044,7 @@ class _MusicSyncHomePageState extends State<MusicSyncHomePage> {
                                                     child: CircularProgressIndicator(strokeWidth: 3),
                                                   ),
                                                 )
-                                              : IconButton.filledTonal(
+                                              : IconButton(
                                                   icon: const Icon(Icons.download),
                                                   tooltip: 'Descarcă',
                                                   onPressed: _syncingPlaylistId != null ? null : () => _syncPlaylistLocal(item),

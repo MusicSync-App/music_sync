@@ -7,55 +7,84 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../remote/ethnic_sync.dart';
 
-const String _kCostumeThemesPrefsKey = 'portal_costume_themes_v1';
+const String _kCostumeThemesPrefsKey = 'ms_synced_costume_button_themes_v2';
 
-/// Maps a MusicSync theme ID or display name (Romanian or English, with or
-/// without diacritics) to the canonical country ID used by Unified Portal &
-/// Ethnic House. Returns null for countries that don't have a portal costume.
+/// Maps a MusicSync theme ID or display name (Romanian, English, or native)
+/// to the canonical Unified Portal / Ethnic House country ID.
 String? normalizePortalCountryId(String? raw) {
   if (raw == null) return null;
-  var s = raw.trim().toLowerCase();
+  final s = raw.trim().toLowerCase();
   if (s.isEmpty) return null;
-  const folds = {
-    '\u0103': 'a', '\u00e2': 'a', '\u00ee': 'i', '\u0219': 's', '\u015f': 's',
-    '\u021b': 't', '\u0163': 't', '\u00e9': 'e', '\u00e8': 'e', '\u00e1': 'a',
-    '\u00ed': 'i', '\u00f3': 'o', '\u00fa': 'u', '\u00fc': 'u', '\u00f6': 'o',
-    '\u00e7': 'c', '\u011f': 'g', '\u0131': 'i', '\u0161': 's', '\u010d': 'c',
-    '\u0107': 'c', '\u017e': 'z', '\u0111': 'd',
-  };
-  folds.forEach((k, v) => s = s.replaceAll(k, v));
-  s = s.replaceAll(RegExp(r'[^a-z0-9]+'), ' ').trim();
 
-  if (s.contains('armeni')) return 'armenia';
-  if (s.contains('azerb')) return 'azerbaijan';
-  if (s.contains('bosni')) return 'bosnia';
-  if (s.contains('central asia') || s.contains('asia central') || s == 'central_asia') {
-    return 'central_asia';
-  }
-  if (s.contains('georgi') || s.contains('gruzi')) return 'georgia';
-  if (s.contains('greci') || s.contains('greec') || s.contains('elada')) return 'greece';
-  if (s == 'iran' || s.contains('persi')) return 'iran';
-  if (s.contains('kurd')) return 'kurdistan';
-  if (s.contains('romani')) return 'romania';
-  if (s.contains('serbi') || s.contains('sarbi')) return 'serbia';
-  if (s.contains('turci') || s.contains('turke') || s.contains('turkiy')) return 'turkey';
-  return null;
+  final folded = s
+      .replaceAll('\u0103', 'a')
+      .replaceAll('\u00e2', 'a')
+      .replaceAll('\u00ee', 'i')
+      .replaceAll('\u0219', 's')
+      .replaceAll('\u015f', 's')
+      .replaceAll('\u021b', 't')
+      .replaceAll('\u0163', 't')
+      .replaceAll('\u0161', 's')
+      .replaceAll('\u010d', 'c')
+      .replaceAll('\u0107', 'c')
+      .replaceAll('\u017e', 'z')
+      .replaceAll('\u0111', 'd')
+      .replaceAll('\u0131', 'i')
+      .replaceAll('\u00fc', 'u')
+      .replaceAll('\u00f6', 'o')
+      .replaceAll('\u00e7', 'c')
+      .replaceAll('\u0259', 'e')
+      .replaceAll('-', '_')
+      .replaceAll(' ', '_');
+
+  const aliases = <String, String>{
+    'armenia': 'armenia',
+    'azerbaijan': 'azerbaijan',
+    'azerbaidjan': 'azerbaijan',
+    'bosnia': 'bosnia',
+    'bosnia_and_herzegovina': 'bosnia',
+    'bosnia_si_hertegovina': 'bosnia',
+    'central_asia': 'central_asia',
+    'asia_centrala': 'central_asia',
+    'uzbekistan': 'central_asia',
+    'georgia': 'georgia',
+    'greece': 'greece',
+    'grecia': 'greece',
+    'iran': 'iran',
+    'persia': 'iran',
+    'kurdistan': 'kurdistan',
+    'romania': 'romania',
+    'serbia': 'serbia',
+    'sarbia': 'serbia',
+    'turkey': 'turkey',
+    'turcia': 'turkey',
+  };
+  return aliases[folded];
 }
 
-Color _parseHexColor(String? raw, Color fallback) {
-  if (raw == null) return fallback;
-  final m = RegExp(r'^#?([0-9a-fA-F]{6})$').firstMatch(raw.trim());
-  if (m == null) return fallback;
-  return Color(int.parse('FF${m.group(1)!}', radix: 16));
+Color _parseHexColor(String? hex, Color fallback) {
+  if (hex == null) return fallback;
+  final clean = hex.trim().replaceFirst('#', '');
+  if (clean.length == 6) {
+    final v = int.tryParse(clean, radix: 16);
+    if (v != null) return Color(0xFF000000 | v);
+  }
+  if (clean.length == 8) {
+    final v = int.tryParse(clean, radix: 16);
+    if (v != null) return Color(v);
+  }
+  return fallback;
 }
 
 String _toHexColor(Color c) {
-  final rgb = c.toARGB32() & 0x00FFFFFF;
-  return '#${rgb.toRadixString(16).padLeft(6, '0').toUpperCase()}';
+  final r = (c.r * 255).round().clamp(0, 255).toRadixString(16).padLeft(2, '0');
+  final g = (c.g * 255).round().clamp(0, 255).toRadixString(16).padLeft(2, '0');
+  final b = (c.b * 255).round().clamp(0, 255).toRadixString(16).padLeft(2, '0');
+  return '#$r$g$b'.toUpperCase();
 }
 
-/// Traditional costume button theme synced read-only from Unified Portal &
-/// Ethnic House. MusicSync never mutates costume selections.
+/// Visual button theme derived from a country's selected traditional costume
+/// in Unified Portal & Ethnic House. Read-only in MusicSync.
 class CostumeButtonTheme {
   final String country;
   final String costumeId;
@@ -68,7 +97,16 @@ class CostumeButtonTheme {
   final Color secondary;
   final Color border;
   final String pattern; // 'braid' | 'stitch' | 'stripes'
-  final String motif; // 'lozenge' | 'star' | 'tree'
+  final String motif; // 'tree' | 'star' | 'lozenge' | ...
+  final String garmentCut; // 'skirt' | 'robe' | 'trousers' | 'foustanella'
+  final String? garmentHead; // 'fez' | 'farion' | 'papakhi' | 'doppi' | ...
+  final bool garmentApron;
+  final String? garmentStyle; // e.g. 'striped'
+  final Color shirtColor;
+  final Color vestColor;
+  final Color skirtColor;
+  final Color sashColor;
+  final Color headColor;
 
   const CostumeButtonTheme({
     required this.country,
@@ -82,21 +120,84 @@ class CostumeButtonTheme {
     required this.secondary,
     required this.border,
     required this.pattern,
-    required this.motif,
-  });
+    this.motif = 'lozenge',
+    this.garmentCut = 'skirt',
+    this.garmentHead,
+    this.garmentApron = true,
+    this.garmentStyle,
+    this.shirtColor = const Color(0xFFF3EEE2),
+    Color? vestColor,
+    Color? skirtColor,
+    Color? sashColor,
+    Color? headColor,
+  })  : vestColor = vestColor ?? background,
+        skirtColor = skirtColor ?? secondary,
+        sashColor = sashColor ?? accent,
+        headColor = headColor ?? accent;
 
+  /// Bilingual label showing both the native-language name and English name.
   String get displayLabel {
-    if (nativeName.isEmpty) return costumeName;
-    if (costumeName.isEmpty || nativeName.toLowerCase() == costumeName.toLowerCase()) {
-      return nativeName;
+    final nat = nativeName.trim();
+    final en = costumeName.trim();
+    if (nat.isEmpty) return en;
+    if (en.isEmpty || nat.toLowerCase() == en.toLowerCase()) {
+      return nat;
     }
-    return '$nativeName · $costumeName';
+    return '$nat \u00b7 $en';
   }
 
-  /// Background suitable for icon buttons where icons may expect a dark/rich fill.
-  Color get iconFill => background.computeLuminance() > 0.5 ? accent : background;
-  Color get iconForeground => background.computeLuminance() > 0.5 ? accentForeground : foreground;
-  Color get iconBorder => background.computeLuminance() > 0.5 ? background : border;
+  /// Resolves the specific ornamental embroidery style for this costume so
+  /// each country's buttons look unmistakably crafted from its folk dress.
+  String get effectiveOrnament {
+    if (pattern == 'stripes' || garmentStyle == 'striped') return 'stripes';
+    if (motif == 'tree') return 'tree';
+    if (motif == 'star') return 'star';
+    if (garmentCut == 'foustanella' || country == 'greece') return 'meander';
+    if (country == 'georgia' || costumeId.contains('chokha') || garmentHead == 'papakhi') {
+      return 'chokha';
+    }
+    if (country == 'azerbaijan' || country == 'iran') return 'buta';
+    if (country == 'armenia') return 'taraz';
+    if (country == 'kurdistan') return 'kurd_coin';
+    if (country == 'turkey') return 'turkey_braid';
+    if (country == 'bosnia' || pattern == 'braid') return 'bosnia_braid';
+    if (country == 'serbia') return 'star';
+    if (country == 'romania') return 'tree';
+    return 'lozenge';
+  }
+
+  /// Human-readable pattern badge label.
+  String get ornamentLabel {
+    switch (effectiveOrnament) {
+      case 'meander':
+        return garmentCut == 'foustanella' ? 'Greek meander & pleats' : 'Greek meander & braid';
+      case 'tree':
+        return 'Cross-stitch \u00b7 alti\u021b\u0103';
+      case 'star':
+        return 'Cross-stitch \u00b7 folk star';
+      case 'chokha':
+        return 'Chokha gazyr & braid';
+      case 'buta':
+        return 'Gilded buta filigree';
+      case 'taraz':
+        return 'Taraz gold diamond braid';
+      case 'kurd_coin':
+        return 'Gold coin & sash trim';
+      case 'turkey_braid':
+        return 'S\u0131rma gold braid';
+      case 'bosnia_braid':
+        return 'Jelek gold soutache';
+      case 'stripes':
+        return 'Woven ikat / striped hem';
+      default:
+        return 'Folk cross-stitch';
+    }
+  }
+
+  /// Background suitable for icon buttons where icons expect a rich fill.
+  Color get iconFill => background.computeLuminance() > 0.52 ? accent : background;
+  Color get iconForeground => background.computeLuminance() > 0.52 ? accentForeground : foreground;
+  Color get iconBorder => background.computeLuminance() > 0.52 ? background : border;
 
   factory CostumeButtonTheme.fromApiCountry(Map<String, dynamic> entry) {
     final country = '${entry['country'] ?? ''}'.trim();
@@ -106,39 +207,73 @@ class CostumeButtonTheme {
     final bt = sel['buttonTheme'] is Map
         ? Map<String, dynamic>.from(sel['buttonTheme'] as Map)
         : const <String, dynamic>{};
+    final g = sel['garment'] is Map
+        ? Map<String, dynamic>.from(sel['garment'] as Map)
+        : const <String, dynamic>{};
+    final c = sel['colors'] is Map
+        ? Map<String, dynamic>.from(sel['colors'] as Map)
+        : const <String, dynamic>{};
     final fallback = kDefaultCostumeButtonThemes[country];
+    final bg = _parseHexColor(bt['background'] as String?, fallback?.background ?? const Color(0xFF2B1E1A));
+    final fg = _parseHexColor(bt['foreground'] as String?, fallback?.foreground ?? const Color(0xFFFFFBF2));
+    final acc = _parseHexColor(bt['accent'] as String?, fallback?.accent ?? const Color(0xFFC9A13B));
+    final accFg = _parseHexColor(bt['accentForeground'] as String?, fallback?.accentForeground ?? const Color(0xFFFFFBF2));
+    final sec = _parseHexColor(bt['secondary'] as String?, fallback?.secondary ?? const Color(0xFF8F241C));
+    final brd = _parseHexColor(bt['border'] as String?, fallback?.border ?? const Color(0xFFC9A13B));
+
     return CostumeButtonTheme(
       country: country,
       costumeId: '${entry['selectedId'] ?? sel['id'] ?? fallback?.costumeId ?? ''}',
       costumeName: '${sel['name'] ?? fallback?.costumeName ?? 'Traditional costume'}',
       nativeName: '${sel['nativeName'] ?? sel['name'] ?? fallback?.nativeName ?? ''}',
-      background: _parseHexColor(bt['background'] as String?, fallback?.background ?? const Color(0xFF2B1E1A)),
-      foreground: _parseHexColor(bt['foreground'] as String?, fallback?.foreground ?? const Color(0xFFFFFBF2)),
-      accent: _parseHexColor(bt['accent'] as String?, fallback?.accent ?? const Color(0xFFC9A13B)),
-      accentForeground: _parseHexColor(bt['accentForeground'] as String?, fallback?.accentForeground ?? const Color(0xFFFFFBF2)),
-      secondary: _parseHexColor(bt['secondary'] as String?, fallback?.secondary ?? const Color(0xFF8F241C)),
-      border: _parseHexColor(bt['border'] as String?, fallback?.border ?? const Color(0xFFC9A13B)),
+      background: bg,
+      foreground: fg,
+      accent: acc,
+      accentForeground: accFg,
+      secondary: sec,
+      border: brd,
       pattern: '${bt['pattern'] ?? fallback?.pattern ?? 'stitch'}',
       motif: '${bt['motif'] ?? fallback?.motif ?? 'lozenge'}',
+      garmentCut: '${g['cut'] ?? fallback?.garmentCut ?? 'skirt'}',
+      garmentHead: g.containsKey('head') ? g['head'] as String? : fallback?.garmentHead,
+      garmentApron: g['apron'] is bool ? g['apron'] as bool : (fallback?.garmentApron ?? true),
+      garmentStyle: g.containsKey('style') ? g['style'] as String? : fallback?.garmentStyle,
+      shirtColor: _parseHexColor(c['shirt'] as String?, fallback?.shirtColor ?? const Color(0xFFF3EEE2)),
+      vestColor: _parseHexColor(c['vest'] as String?, fallback?.vestColor ?? bg),
+      skirtColor: _parseHexColor(c['skirt'] as String?, fallback?.skirtColor ?? sec),
+      sashColor: _parseHexColor(c['sash'] as String? ?? c['apron'] as String?, fallback?.sashColor ?? acc),
+      headColor: _parseHexColor(c['head'] as String?, fallback?.headColor ?? acc),
     );
   }
 
   factory CostumeButtonTheme.fromJson(Map<String, dynamic> m) {
     final country = '${m['country'] ?? ''}'.trim();
     final fallback = kDefaultCostumeButtonThemes[country];
+    final bg = _parseHexColor(m['background'] as String?, fallback?.background ?? const Color(0xFF2B1E1A));
+    final acc = _parseHexColor(m['accent'] as String?, fallback?.accent ?? const Color(0xFFC9A13B));
+    final sec = _parseHexColor(m['secondary'] as String?, fallback?.secondary ?? const Color(0xFF8F241C));
     return CostumeButtonTheme(
       country: country,
       costumeId: '${m['costumeId'] ?? fallback?.costumeId ?? ''}',
       costumeName: '${m['costumeName'] ?? fallback?.costumeName ?? 'Traditional costume'}',
       nativeName: '${m['nativeName'] ?? fallback?.nativeName ?? ''}',
-      background: _parseHexColor(m['background'] as String?, fallback?.background ?? const Color(0xFF2B1E1A)),
+      background: bg,
       foreground: _parseHexColor(m['foreground'] as String?, fallback?.foreground ?? const Color(0xFFFFFBF2)),
-      accent: _parseHexColor(m['accent'] as String?, fallback?.accent ?? const Color(0xFFC9A13B)),
+      accent: acc,
       accentForeground: _parseHexColor(m['accentForeground'] as String?, fallback?.accentForeground ?? const Color(0xFFFFFBF2)),
-      secondary: _parseHexColor(m['secondary'] as String?, fallback?.secondary ?? const Color(0xFF8F241C)),
+      secondary: sec,
       border: _parseHexColor(m['border'] as String?, fallback?.border ?? const Color(0xFFC9A13B)),
       pattern: '${m['pattern'] ?? fallback?.pattern ?? 'stitch'}',
       motif: '${m['motif'] ?? fallback?.motif ?? 'lozenge'}',
+      garmentCut: '${m['garmentCut'] ?? fallback?.garmentCut ?? 'skirt'}',
+      garmentHead: m.containsKey('garmentHead') ? m['garmentHead'] as String? : fallback?.garmentHead,
+      garmentApron: m['garmentApron'] is bool ? m['garmentApron'] as bool : (fallback?.garmentApron ?? true),
+      garmentStyle: m.containsKey('garmentStyle') ? m['garmentStyle'] as String? : fallback?.garmentStyle,
+      shirtColor: _parseHexColor(m['shirtColor'] as String?, fallback?.shirtColor ?? const Color(0xFFF3EEE2)),
+      vestColor: _parseHexColor(m['vestColor'] as String?, fallback?.vestColor ?? bg),
+      skirtColor: _parseHexColor(m['skirtColor'] as String?, fallback?.skirtColor ?? sec),
+      sashColor: _parseHexColor(m['sashColor'] as String?, fallback?.sashColor ?? acc),
+      headColor: _parseHexColor(m['headColor'] as String?, fallback?.headColor ?? acc),
     );
   }
 
@@ -155,6 +290,15 @@ class CostumeButtonTheme {
         'border': _toHexColor(border),
         'pattern': pattern,
         'motif': motif,
+        'garmentCut': garmentCut,
+        'garmentHead': garmentHead,
+        'garmentApron': garmentApron,
+        'garmentStyle': garmentStyle,
+        'shirtColor': _toHexColor(shirtColor),
+        'vestColor': _toHexColor(vestColor),
+        'skirtColor': _toHexColor(skirtColor),
+        'sashColor': _toHexColor(sashColor),
+        'headColor': _toHexColor(headColor),
       };
 
   @override
@@ -162,16 +306,48 @@ class CostumeButtonTheme {
       other is CostumeButtonTheme &&
       other.country == country &&
       other.costumeId == costumeId &&
+      other.costumeName == costumeName &&
+      other.nativeName == nativeName &&
       other.background == background &&
       other.foreground == foreground &&
       other.accent == accent &&
       other.secondary == secondary &&
       other.border == border &&
       other.pattern == pattern &&
-      other.motif == motif;
+      other.motif == motif &&
+      other.garmentCut == garmentCut &&
+      other.garmentHead == garmentHead &&
+      other.garmentApron == garmentApron &&
+      other.garmentStyle == garmentStyle &&
+      other.shirtColor == shirtColor &&
+      other.vestColor == vestColor &&
+      other.skirtColor == skirtColor &&
+      other.sashColor == sashColor &&
+      other.headColor == headColor;
 
   @override
-  int get hashCode => Object.hash(country, costumeId, background, foreground, accent, secondary, border, pattern, motif);
+  int get hashCode => Object.hash(
+        country,
+        costumeId,
+        costumeName,
+        nativeName,
+        background,
+        foreground,
+        accent,
+        secondary,
+        border,
+        pattern,
+        motif,
+        garmentCut,
+        garmentHead,
+        garmentApron,
+        garmentStyle,
+        shirtColor,
+        vestColor,
+        skirtColor,
+        sashColor,
+        headColor,
+      );
 }
 
 /// Built-in offline defaults matching the exact default costumes in Ethnic House
@@ -185,11 +361,19 @@ const Map<String, CostumeButtonTheme> kDefaultCostumeButtonThemes = {
     background: Color(0xFF8E1B22),
     foreground: Color(0xFFFFFBF2),
     accent: Color(0xFFC9A13B),
-    accentForeground: Color(0xFFFFFBF2),
+    accentForeground: Color(0xFF1B1410),
     secondary: Color(0xFFE8D8B0),
     border: Color(0xFFC9A13B),
     pattern: 'braid',
     motif: 'lozenge',
+    garmentCut: 'skirt',
+    garmentHead: 'coincap',
+    garmentApron: true,
+    shirtColor: Color(0xFFF6EFE0),
+    vestColor: Color(0xFF8E1B22),
+    skirtColor: Color(0xFF6B141A),
+    sashColor: Color(0xFFC9A13B),
+    headColor: Color(0xFF8E1B22),
   ),
   'azerbaijan': CostumeButtonTheme(
     country: 'azerbaijan',
@@ -199,11 +383,19 @@ const Map<String, CostumeButtonTheme> kDefaultCostumeButtonThemes = {
     background: Color(0xFF5A1E3A),
     foreground: Color(0xFFFFFBF2),
     accent: Color(0xFFC9A13B),
-    accentForeground: Color(0xFFFFFBF2),
+    accentForeground: Color(0xFF1B1410),
     secondary: Color(0xFF2A2A5A),
     border: Color(0xFFC9A13B),
     pattern: 'braid',
     motif: 'lozenge',
+    garmentCut: 'skirt',
+    garmentHead: 'scarf',
+    garmentApron: false,
+    shirtColor: Color(0xFFF6F1E6),
+    vestColor: Color(0xFF5A1E3A),
+    skirtColor: Color(0xFF2A2A5A),
+    sashColor: Color(0xFFC9A13B),
+    headColor: Color(0xFFD9A640),
   ),
   'bosnia': CostumeButtonTheme(
     country: 'bosnia',
@@ -213,11 +405,19 @@ const Map<String, CostumeButtonTheme> kDefaultCostumeButtonThemes = {
     background: Color(0xFF5A1A2A),
     foreground: Color(0xFFFFFBF2),
     accent: Color(0xFFC9A13B),
-    accentForeground: Color(0xFFFFFBF2),
+    accentForeground: Color(0xFF1B1410),
     secondary: Color(0xFF7A3A5A),
     border: Color(0xFFC9A13B),
     pattern: 'braid',
     motif: 'lozenge',
+    garmentCut: 'trousers',
+    garmentHead: 'fez',
+    garmentApron: false,
+    shirtColor: Color(0xFFF6F0E4),
+    vestColor: Color(0xFF5A1A2A),
+    skirtColor: Color(0xFF7A3A5A),
+    sashColor: Color(0xFFC9A13B),
+    headColor: Color(0xFF9C1E26),
   ),
   'central_asia': CostumeButtonTheme(
     country: 'central_asia',
@@ -226,12 +426,20 @@ const Map<String, CostumeButtonTheme> kDefaultCostumeButtonThemes = {
     nativeName: "Chopon va do'ppi",
     background: Color(0xFF2A3A8A),
     foreground: Color(0xFFFFFBF2),
-    accent: Color(0xFFC8202A),
-    accentForeground: Color(0xFFFFFBF2),
-    secondary: Color(0xFFD4A020),
-    border: Color(0xFFC8202A),
+    accent: Color(0xFFD4A020),
+    accentForeground: Color(0xFF1B1410),
+    secondary: Color(0xFFC8202A),
+    border: Color(0xFFD4A020),
     pattern: 'stripes',
     motif: 'lozenge',
+    garmentCut: 'robe',
+    garmentHead: 'doppi',
+    garmentApron: false,
+    shirtColor: Color(0xFFF4EFE4),
+    vestColor: Color(0xFF2A3A8A),
+    skirtColor: Color(0xFF2A3A8A),
+    sashColor: Color(0xFFC8202A),
+    headColor: Color(0xFF181C24),
   ),
   'georgia': CostumeButtonTheme(
     country: 'georgia',
@@ -240,12 +448,20 @@ const Map<String, CostumeButtonTheme> kDefaultCostumeButtonThemes = {
     nativeName: '\u10e9\u10dd\u10ee\u10d0',
     background: Color(0xFF1E1A1A),
     foreground: Color(0xFFFFFBF2),
-    accent: Color(0xFF5A5650),
-    accentForeground: Color(0xFFFFFBF2),
-    secondary: Color(0xFF2A2624),
-    border: Color(0xFF5A5650),
+    accent: Color(0xFFD2CCC2),
+    accentForeground: Color(0xFF1B1410),
+    secondary: Color(0xFF7B2028),
+    border: Color(0xFFC2B9AA),
     pattern: 'braid',
     motif: 'lozenge',
+    garmentCut: 'robe',
+    garmentHead: 'papakhi',
+    garmentApron: false,
+    shirtColor: Color(0xFFF5F1E8),
+    vestColor: Color(0xFF1E1A1A),
+    skirtColor: Color(0xFF242020),
+    sashColor: Color(0xFF8A222A),
+    headColor: Color(0xFF2D2522),
   ),
   'greece': CostumeButtonTheme(
     country: 'greece',
@@ -254,12 +470,20 @@ const Map<String, CostumeButtonTheme> kDefaultCostumeButtonThemes = {
     nativeName: '\u03a6\u03bf\u03c5\u03c3\u03c4\u03b1\u03bd\u03ad\u03bb\u03b1',
     background: Color(0xFF1E2A55),
     foreground: Color(0xFFFFFBF2),
-    accent: Color(0xFFB3202A),
-    accentForeground: Color(0xFFFFFBF2),
+    accent: Color(0xFFD4A838),
+    accentForeground: Color(0xFF1B1410),
     secondary: Color(0xFFF4F0E6),
     border: Color(0xFFB3202A),
     pattern: 'braid',
     motif: 'lozenge',
+    garmentCut: 'foustanella',
+    garmentHead: 'farion',
+    garmentApron: false,
+    shirtColor: Color(0xFFF8F5EE),
+    vestColor: Color(0xFF1E2A55),
+    skirtColor: Color(0xFFF4F0E6),
+    sashColor: Color(0xFFB3202A),
+    headColor: Color(0xFFB3202A),
   ),
   'iran': CostumeButtonTheme(
     country: 'iran',
@@ -268,12 +492,20 @@ const Map<String, CostumeButtonTheme> kDefaultCostumeButtonThemes = {
     nativeName: '\u0644\u0628\u0627\u0633 \u0642\u0634\u0642\u0627\u06cc\u06cc',
     background: Color(0xFF2A4A8A),
     foreground: Color(0xFFFFFBF2),
-    accent: Color(0xFFC8202A),
-    accentForeground: Color(0xFFFFFBF2),
+    accent: Color(0xFFD9A640),
+    accentForeground: Color(0xFF1B1410),
     secondary: Color(0xFFC8202A),
     border: Color(0xFFC8202A),
     pattern: 'braid',
     motif: 'lozenge',
+    garmentCut: 'skirt',
+    garmentHead: 'scarf',
+    garmentApron: false,
+    shirtColor: Color(0xFFF7F1E5),
+    vestColor: Color(0xFF2A4A8A),
+    skirtColor: Color(0xFFC8202A),
+    sashColor: Color(0xFFD9A640),
+    headColor: Color(0xFFF4E4BA),
   ),
   'kurdistan': CostumeButtonTheme(
     country: 'kurdistan',
@@ -283,11 +515,19 @@ const Map<String, CostumeButtonTheme> kDefaultCostumeButtonThemes = {
     background: Color(0xFF5A2A8A),
     foreground: Color(0xFFFFFBF2),
     accent: Color(0xFFC9A13B),
-    accentForeground: Color(0xFFFFFBF2),
-    secondary: Color(0xFFC8A03A),
+    accentForeground: Color(0xFF1B1410),
+    secondary: Color(0xFF8C36A8),
     border: Color(0xFFC9A13B),
     pattern: 'braid',
     motif: 'lozenge',
+    garmentCut: 'skirt',
+    garmentHead: 'coincap',
+    garmentApron: false,
+    shirtColor: Color(0xFFF6EFE6),
+    vestColor: Color(0xFF421C68),
+    skirtColor: Color(0xFF5A2A8A),
+    sashColor: Color(0xFFC9A13B),
+    headColor: Color(0xFFC9A13B),
   ),
   'romania': CostumeButtonTheme(
     country: 'romania',
@@ -302,6 +542,14 @@ const Map<String, CostumeButtonTheme> kDefaultCostumeButtonThemes = {
     border: Color(0xFFB3202A),
     pattern: 'stitch',
     motif: 'tree',
+    garmentCut: 'skirt',
+    garmentHead: 'scarf',
+    garmentApron: true,
+    shirtColor: Color(0xFFF7F2E7),
+    vestColor: Color(0xFF7B2026),
+    skirtColor: Color(0xFF1D1716),
+    sashColor: Color(0xFFB3202A),
+    headColor: Color(0xFFF4EFE4),
   ),
   'serbia': CostumeButtonTheme(
     country: 'serbia',
@@ -316,6 +564,14 @@ const Map<String, CostumeButtonTheme> kDefaultCostumeButtonThemes = {
     border: Color(0xFFB3202A),
     pattern: 'stitch',
     motif: 'star',
+    garmentCut: 'skirt',
+    garmentHead: 'scarf',
+    garmentApron: true,
+    shirtColor: Color(0xFFF7F3E8),
+    vestColor: Color(0xFF8C1E26),
+    skirtColor: Color(0xFF281D1A),
+    sashColor: Color(0xFFB3202A),
+    headColor: Color(0xFFF3EEE2),
   ),
   'turkey': CostumeButtonTheme(
     country: 'turkey',
@@ -325,17 +581,24 @@ const Map<String, CostumeButtonTheme> kDefaultCostumeButtonThemes = {
     background: Color(0xFF7A1E22),
     foreground: Color(0xFFFFFBF2),
     accent: Color(0xFFC9A13B),
-    accentForeground: Color(0xFFFFFBF2),
+    accentForeground: Color(0xFF1B1410),
     secondary: Color(0xFF3A2A4A),
     border: Color(0xFFC9A13B),
     pattern: 'braid',
     motif: 'lozenge',
+    garmentCut: 'trousers',
+    garmentHead: 'fez',
+    garmentApron: false,
+    shirtColor: Color(0xFFF6EFE2),
+    vestColor: Color(0xFF7A1E22),
+    skirtColor: Color(0xFF3A2A4A),
+    sashColor: Color(0xFFC9A13B),
+    headColor: Color(0xFF9C1E26),
   ),
 };
 
-/// Custom Material OutlinedBorder that paints the selected traditional
-/// costume's embroidery motif (metallic braid, folk cross-stitch, or woven
-/// ikat stripes) onto every button in MusicSync.
+/// Custom Material OutlinedBorder that paints each country's authentic
+/// traditional costume embroidery & garment trim onto every button in MusicSync.
 class TraditionalButtonBorder extends OutlinedBorder {
   final CostumeButtonTheme theme;
   final double borderRadius;
@@ -355,7 +618,7 @@ class TraditionalButtonBorder extends OutlinedBorder {
   Color get _primaryBorder => overrideBorderColor ?? theme.border;
 
   @override
-  EdgeInsetsGeometry get dimensions => EdgeInsets.all(subtle ? 1.2 : 1.8);
+  EdgeInsetsGeometry get dimensions => EdgeInsets.all(subtle ? 1.5 : 2.2);
 
   @override
   ShapeBorder scale(double t) => TraditionalButtonBorder(
@@ -413,98 +676,438 @@ class TraditionalButtonBorder extends OutlinedBorder {
   }
 
   @override
-  Path getInnerPath(Rect rect, {TextDirection? textDirection}) => Path()..addRRect(_rrect(rect, subtle ? 1.2 : 1.8));
+  Path getInnerPath(Rect rect, {TextDirection? textDirection}) => Path()..addRRect(_rrect(rect, subtle ? 1.5 : 2.2));
 
   @override
   Path getOuterPath(Rect rect, {TextDirection? textDirection}) => Path()..addRRect(_rrect(rect));
 
   @override
   void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {
-    if (rect.width <= 4 || rect.height <= 4) return;
-    final alpha = subtle ? 0.72 : 0.96;
-    final outerColor = _primaryBorder.withValues(alpha: alpha);
-    final accentColor = theme.accent.withValues(alpha: subtle ? 0.65 : 0.92);
-    final secColor = theme.secondary.withValues(alpha: subtle ? 0.55 : 0.88);
+    if (rect.width <= 6 || rect.height <= 6) return;
 
-    // 1. Outer traditional border frame
+    final outerAlpha = subtle ? 0.80 : 0.98;
+    final trimAlpha = subtle ? 0.62 : 0.94;
+    final outerColor = _primaryBorder.withValues(alpha: outerAlpha);
+    final accentColor = theme.accent.withValues(alpha: trimAlpha);
+    final secColor = theme.secondary.withValues(alpha: subtle ? 0.55 : 0.88);
+    final lightFill = theme.background.computeLuminance() > 0.5;
+    final metallic = (overrideBorderColor ?? (lightFill ? theme.border : theme.accent)).withValues(alpha: trimAlpha);
+
+    // 1. Outer woven/embroidered border frame
+    final outerStroke = subtle ? 1.5 : 2.1;
     final outerPaint = Paint()
       ..color = outerColor
       ..style = PaintingStyle.stroke
-      ..strokeWidth = subtle ? 1.3 : 1.9;
-    canvas.drawRRect(_rrect(rect, outerPaint.strokeWidth / 2), outerPaint);
+      ..strokeWidth = outerStroke;
+    canvas.drawRRect(_rrect(rect, outerStroke / 2), outerPaint);
 
-    // 2. Pattern-specific embroidery trim
-    if (theme.pattern == 'braid') {
-      final innerPaint = Paint()
-        ..color = accentColor.withValues(alpha: subtle ? 0.35 : 0.55)
+    // Subtle inner bevel highlight for textile depth
+    if (!subtle && rect.width > 22 && rect.height > 20) {
+      final innerLine = Paint()
+        ..color = (lightFill ? Colors.black : Colors.white).withValues(alpha: 0.14)
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 0.85;
-      if (rect.width > 24 && rect.height > 20) {
-        canvas.drawRRect(_rrect(rect, 3.6), innerPaint);
-      }
-      if (!subtle && rect.width >= 56 && rect.height >= 28) {
-        final dotPaint = Paint()..color = accentColor;
-        final ringPaint = Paint()
-          ..color = secColor
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 0.9;
-        for (final p in [
-          Offset(rect.left + 7.5, rect.center.dy),
-          Offset(rect.right - 7.5, rect.center.dy),
-        ]) {
-          canvas.drawCircle(p, 2.2, dotPaint);
-          canvas.drawCircle(p, 3.3, ringPaint);
-        }
+        ..strokeWidth = 0.8;
+      canvas.drawRRect(_rrect(rect, outerStroke + 0.9), innerLine);
+    }
+
+    final ornament = theme.effectiveOrnament;
+    final isWide = !compact && rect.width >= 76 && rect.height >= 30;
+
+    if (!isWide) {
+      _paintCompactOrnament(canvas, rect, ornament, outerColor, accentColor, secColor, metallic);
+      return;
+    }
+
+    switch (ornament) {
+      case 'meander':
+        _paintMeander(canvas, rect, outerColor, accentColor, secColor);
+        break;
+      case 'tree':
+        _paintRomanianTree(canvas, rect, accentColor, secColor);
+        break;
+      case 'star':
+        _paintSerbianStar(canvas, rect, accentColor, secColor, metallic);
+        break;
+      case 'chokha':
+        _paintGeorgianChokha(canvas, rect, accentColor, secColor, metallic);
+        break;
+      case 'buta':
+        _paintButaFiligree(canvas, rect, accentColor, secColor, metallic);
+        break;
+      case 'taraz':
+        _paintArmenianTaraz(canvas, rect, accentColor, secColor, metallic);
+        break;
+      case 'kurd_coin':
+        _paintKurdishCoin(canvas, rect, accentColor, secColor, metallic);
+        break;
+      case 'stripes':
+        _paintWovenStripes(canvas, rect, accentColor, secColor);
+        break;
+      case 'turkey_braid':
+        _paintSoutacheBraid(canvas, rect, accentColor, secColor, metallic, tulipClasps: true);
+        break;
+      case 'bosnia_braid':
+        _paintSoutacheBraid(canvas, rect, accentColor, secColor, metallic, tulipClasps: false);
+        break;
+      default:
+        _paintLozengeStitch(canvas, rect, accentColor, secColor);
+        break;
+    }
+  }
+
+  void _paintCompactOrnament(
+    Canvas canvas,
+    Rect rect,
+    String ornament,
+    Color outerColor,
+    Color accentColor,
+    Color secColor,
+    Color metallic,
+  ) {
+    if (rect.width < 24 || rect.height < 24) return;
+    final innerRing = Paint()
+      ..color = metallic.withValues(alpha: subtle ? 0.35 : 0.60)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.9;
+    canvas.drawRRect(_rrect(rect, 3.8), innerRing);
+
+    if (ornament == 'stripes') {
+      canvas.save();
+      canvas.clipRRect(_rrect(rect, 1.8));
+      final band = Paint()..color = accentColor.withValues(alpha: subtle ? 0.45 : 0.8);
+      canvas.drawRect(Rect.fromLTWH(rect.left + 1.8, rect.top, 2.6, rect.height), band);
+      canvas.drawRect(Rect.fromLTWH(rect.right - 4.4, rect.top, 2.6, rect.height), band);
+      canvas.restore();
+      return;
+    }
+
+    if (ornament == 'chokha') {
+      final bar = Paint()
+        ..color = metallic
+        ..strokeWidth = 1.4
+        ..strokeCap = StrokeCap.round;
+      for (final dy in [-4.5, 0.0, 4.5]) {
+        canvas.drawLine(Offset(rect.left + 3.2, rect.center.dy + dy), Offset(rect.left + 6.4, rect.center.dy + dy), bar);
+        canvas.drawLine(Offset(rect.right - 6.4, rect.center.dy + dy), Offset(rect.right - 3.2, rect.center.dy + dy), bar);
       }
       return;
     }
 
-    if (theme.pattern == 'stripes') {
-      if (!compact && rect.width >= 52 && rect.height >= 24) {
-        canvas.save();
-        canvas.clipRRect(_rrect(rect, 1.4));
-        final bandA = Paint()..color = accentColor.withValues(alpha: subtle ? 0.45 : 0.85);
-        final bandB = Paint()..color = secColor.withValues(alpha: subtle ? 0.45 : 0.85);
-        canvas.drawRect(Rect.fromLTWH(rect.left + 1.5, rect.top, 3.2, rect.height), bandA);
-        canvas.drawRect(Rect.fromLTWH(rect.left + 5.2, rect.top, 1.8, rect.height), bandB);
-        canvas.drawRect(Rect.fromLTWH(rect.right - 4.7, rect.top, 3.2, rect.height), bandA);
-        canvas.drawRect(Rect.fromLTWH(rect.right - 7.0, rect.top, 1.8, rect.height), bandB);
-        canvas.restore();
-      } else {
-        final ring = Paint()
-          ..color = secColor
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.0;
-        canvas.drawRRect(_rrect(rect, 3.4), ring);
+    final fill = Paint()..color = metallic;
+    final dot = Paint()..color = secColor;
+    if (ornament == 'tree' || ornament == 'star' || ornament == 'lozenge' || ornament == 'taraz') {
+      _drawDiamond(canvas, Offset(rect.center.dx, rect.top + 3.4), 2.1, fill);
+      _drawDiamond(canvas, Offset(rect.center.dx, rect.bottom - 3.4), 2.1, fill);
+      _drawDiamond(canvas, Offset(rect.left + 3.4, rect.center.dy), 2.1, fill);
+      _drawDiamond(canvas, Offset(rect.right - 3.4, rect.center.dy), 2.1, fill);
+    } else {
+      for (final p in [
+        Offset(rect.center.dx, rect.top + 3.5),
+        Offset(rect.center.dx, rect.bottom - 3.5),
+        Offset(rect.left + 3.5, rect.center.dy),
+        Offset(rect.right - 3.5, rect.center.dy),
+      ]) {
+        canvas.drawCircle(p, 1.9, fill);
+        canvas.drawCircle(p, 0.75, dot);
       }
-      return;
+    }
+  }
+
+  /// Greece: crisp Greek meander (key) fretwork along top/bottom + foustanella pleat ridges
+  void _paintMeander(Canvas canvas, Rect rect, Color outerColor, Color accentColor, Color secColor) {
+    if (!subtle && theme.garmentCut == 'foustanella') {
+      canvas.save();
+      canvas.clipRRect(_rrect(rect, 2.0));
+      final pleatPaint = Paint()
+        ..color = secColor.withValues(alpha: 0.14)
+        ..strokeWidth = 1.0;
+      for (double x = rect.left + 12; x < rect.right - 10; x += 9) {
+        canvas.drawLine(Offset(x, rect.top + 6), Offset(x, rect.bottom - 6), pleatPaint);
+      }
+      canvas.restore();
     }
 
-    // Default: 'stitch' (cross-stitch lozenge / star / tree folk diamonds along top & bottom edges)
-    final stitchPaint = Paint()
+    final keyPaint = Paint()
       ..color = accentColor
-      ..style = PaintingStyle.fill;
-    final dotPaint = Paint()
-      ..color = secColor
-      ..style = PaintingStyle.fill;
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.25
+      ..strokeCap = StrokeCap.square;
+    final startX = rect.left + math.max(13.0, borderRadius);
+    final endX = rect.right - math.max(13.0, borderRadius);
+    const unit = 12.0;
 
-    if (!compact && rect.width >= 64 && rect.height >= 26) {
-      final startX = rect.left + math.max(12.0, borderRadius);
-      final endX = rect.right - math.max(12.0, borderRadius);
-      const step = 11.0;
-      for (double x = startX; x <= endX; x += step) {
-        _drawDiamond(canvas, Offset(x, rect.top + 3.2), 2.1, stitchPaint);
-        _drawDiamond(canvas, Offset(x, rect.bottom - 3.2), 2.1, stitchPaint);
-        if (x + step / 2 <= endX) {
-          canvas.drawCircle(Offset(x + step / 2, rect.top + 3.2), 0.9, dotPaint);
-          canvas.drawCircle(Offset(x + step / 2, rect.bottom - 3.2), 0.9, dotPaint);
+    for (final isTop in [true, false]) {
+      final yOuter = isTop ? rect.top + 3.4 : rect.bottom - 3.4;
+      final dir = isTop ? 1.0 : -1.0;
+      final path = Path();
+      bool started = false;
+      for (double x = startX; x + unit <= endX; x += unit) {
+        if (!started) {
+          path.moveTo(x, yOuter + dir * 2.8);
+          started = true;
         }
+        path.lineTo(x, yOuter);
+        path.lineTo(x + 6.5, yOuter);
+        path.lineTo(x + 6.5, yOuter + dir * 2.8);
+        path.lineTo(x + 3.8, yOuter + dir * 2.8);
+        path.moveTo(x + 8.6, yOuter + dir * 2.8);
+        path.lineTo(x + unit, yOuter + dir * 2.8);
       }
-    } else if (rect.width >= 26 && rect.height >= 26) {
-      _drawDiamond(canvas, Offset(rect.center.dx, rect.top + 3.0), 1.8, stitchPaint);
-      _drawDiamond(canvas, Offset(rect.center.dx, rect.bottom - 3.0), 1.8, stitchPaint);
-      _drawDiamond(canvas, Offset(rect.left + 3.0, rect.center.dy), 1.8, stitchPaint);
-      _drawDiamond(canvas, Offset(rect.right - 3.0, rect.center.dy), 1.8, stitchPaint);
+      if (started) canvas.drawPath(path, keyPaint);
+    }
+    _drawSideRosettes(canvas, rect, accentColor, outerColor);
+  }
+
+  /// Romania: authentic Bukovina / ie cross-stitch fir-tree / chevron altita motifs
+  void _paintRomanianTree(Canvas canvas, Rect rect, Color accentColor, Color secColor) {
+    final redPaint = Paint()..color = accentColor;
+    final blackPaint = Paint()
+      ..color = secColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.25
+      ..strokeCap = StrokeCap.round;
+
+    final startX = rect.left + math.max(14.0, borderRadius);
+    final endX = rect.right - math.max(14.0, borderRadius);
+    const step = 12.0;
+    for (double x = startX; x <= endX; x += step) {
+      canvas.drawLine(Offset(x - 3.0, rect.top + 5.8), Offset(x, rect.top + 2.8), blackPaint);
+      canvas.drawLine(Offset(x + 3.0, rect.top + 5.8), Offset(x, rect.top + 2.8), blackPaint);
+      _drawDiamond(canvas, Offset(x, rect.top + 5.6), 1.7, redPaint);
+      canvas.drawLine(Offset(x - 3.0, rect.bottom - 5.8), Offset(x, rect.bottom - 2.8), blackPaint);
+      canvas.drawLine(Offset(x + 3.0, rect.bottom - 5.8), Offset(x, rect.bottom - 2.8), blackPaint);
+      _drawDiamond(canvas, Offset(x, rect.bottom - 5.6), 1.7, redPaint);
+    }
+
+    if (!subtle) {
+      final barA = Paint()..color = accentColor.withValues(alpha: 0.85);
+      final barB = Paint()..color = secColor.withValues(alpha: 0.78);
+      final h = math.max(8.0, rect.height - 16);
+      final y0 = rect.center.dy - h / 2;
+      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(rect.left + 4.0, y0, 2.2, h), const Radius.circular(1)), barA);
+      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(rect.left + 7.0, y0 + 2, 1.3, h - 4), const Radius.circular(1)), barB);
+      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(rect.right - 6.2, y0, 2.2, h), const Radius.circular(1)), barA);
+      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(rect.right - 8.3, y0 + 2, 1.3, h - 4), const Radius.circular(1)), barB);
+    }
+  }
+
+  /// Serbia: Sumadija 8-point folk star cross-stitch & jelek studs
+  void _paintSerbianStar(Canvas canvas, Rect rect, Color accentColor, Color secColor, Color metallic) {
+    final starStroke = Paint()
+      ..color = accentColor
+      ..strokeWidth = 1.2
+      ..strokeCap = StrokeCap.round;
+    final coreFill = Paint()..color = secColor;
+
+    final startX = rect.left + math.max(15.0, borderRadius);
+    final endX = rect.right - math.max(15.0, borderRadius);
+    const step = 14.0;
+    for (double x = startX; x <= endX; x += step) {
+      for (final y in [rect.top + 4.4, rect.bottom - 4.4]) {
+        const r = 2.6;
+        canvas.drawLine(Offset(x - r, y), Offset(x + r, y), starStroke);
+        canvas.drawLine(Offset(x, y - r), Offset(x, y + r), starStroke);
+        canvas.drawLine(Offset(x - r * 0.7, y - r * 0.7), Offset(x + r * 0.7, y + r * 0.7), starStroke);
+        canvas.drawLine(Offset(x - r * 0.7, y + r * 0.7), Offset(x + r * 0.7, y - r * 0.7), starStroke);
+        canvas.drawCircle(Offset(x, y), 1.0, coreFill);
+      }
+    }
+    _drawSideRosettes(canvas, rect, accentColor, secColor);
+  }
+
+  /// Georgia: iconic Chokha silver/gold gazyr (cartridge pocket) rows flanking both sides
+  void _paintGeorgianChokha(Canvas canvas, Rect rect, Color accentColor, Color secColor, Color metallic) {
+    final innerFrame = Paint()
+      ..color = metallic.withValues(alpha: subtle ? 0.38 : 0.62)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.9;
+    canvas.drawRRect(_rrect(rect, 4.0), innerFrame);
+
+    final capPaint = Paint()..color = metallic;
+    final bodyPaint = Paint()..color = secColor.withValues(alpha: subtle ? 0.5 : 0.9);
+    final count = rect.height >= 42 ? 4 : 3;
+    final span = math.min(rect.height - 14.0, count * 5.6);
+    final yStart = rect.center.dy - span / 2 + 1.5;
+    final gap = count > 1 ? (span - 3.0) / (count - 1) : 0.0;
+
+    for (int i = 0; i < count; i++) {
+      final y = yStart + i * gap;
+      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(rect.left + 4.5, y - 1.3, 6.2, 2.6), const Radius.circular(1.1)), bodyPaint);
+      canvas.drawCircle(Offset(rect.left + 5.2, y), 1.35, capPaint);
+      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(rect.right - 10.7, y - 1.3, 6.2, 2.6), const Radius.circular(1.1)), bodyPaint);
+      canvas.drawCircle(Offset(rect.right - 5.2, y), 1.35, capPaint);
+    }
+
+    _drawDiamond(canvas, Offset(rect.center.dx, rect.top + 4.0), 2.3, capPaint);
+    _drawDiamond(canvas, Offset(rect.center.dx, rect.bottom - 4.0), 2.3, capPaint);
+  }
+
+  /// Azerbaijan & Iran: gilded buta (paisley teardrop) corner emblems & scalloped filigree
+  void _paintButaFiligree(Canvas canvas, Rect rect, Color accentColor, Color secColor, Color metallic) {
+    final innerLine = Paint()
+      ..color = metallic.withValues(alpha: subtle ? 0.38 : 0.62)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.95;
+    canvas.drawRRect(_rrect(rect, 4.0), innerLine);
+
+    final butaFill = Paint()..color = metallic;
+    final butaCore = Paint()..color = secColor;
+    for (final isLeft in [true, false]) {
+      final cx = isLeft ? rect.left + 9.0 : rect.right - 9.0;
+      final cy = rect.center.dy;
+      final dir = isLeft ? 1.0 : -1.0;
+      final p = Path()
+        ..moveTo(cx, cy - 4.2)
+        ..quadraticBezierTo(cx + dir * 3.5, cy - 1.5, cx + dir * 2.4, cy + 2.2)
+        ..quadraticBezierTo(cx, cy + 4.4, cx - dir * 2.4, cy + 2.0)
+        ..quadraticBezierTo(cx - dir * 2.8, cy - 1.4, cx, cy - 4.2)
+        ..close();
+      canvas.drawPath(p, butaFill);
+      canvas.drawCircle(Offset(cx, cy + 0.6), 1.1, butaCore);
+    }
+
+    final startX = rect.left + math.max(18.0, borderRadius + 4);
+    final endX = rect.right - math.max(18.0, borderRadius + 4);
+    for (double x = startX; x <= endX; x += 10.0) {
+      canvas.drawCircle(Offset(x, rect.top + 4.0), 1.25, butaFill);
+      canvas.drawCircle(Offset(x, rect.bottom - 4.0), 1.25, butaFill);
+    }
+  }
+
+  /// Armenia: Taraz stepped diamond medallions & golden velvet double braid
+  void _paintArmenianTaraz(Canvas canvas, Rect rect, Color accentColor, Color secColor, Color metallic) {
+    final braid = Paint()
+      ..color = metallic.withValues(alpha: subtle ? 0.42 : 0.68)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.0;
+    canvas.drawRRect(_rrect(rect, 4.0), braid);
+
+    final gold = Paint()..color = metallic;
+    final ivory = Paint()..color = secColor;
+    final startX = rect.left + math.max(16.0, borderRadius + 2);
+    final endX = rect.right - math.max(16.0, borderRadius + 2);
+    for (double x = startX; x <= endX; x += 14.0) {
+      _drawDiamond(canvas, Offset(x, rect.top + 4.0), 2.5, gold);
+      _drawDiamond(canvas, Offset(x, rect.top + 4.0), 1.1, ivory);
+      _drawDiamond(canvas, Offset(x, rect.bottom - 4.0), 2.5, gold);
+      _drawDiamond(canvas, Offset(x, rect.bottom - 4.0), 1.1, ivory);
+    }
+    _drawSideRosettes(canvas, rect, metallic, secColor);
+  }
+
+  /// Kurdistan: shimmering gold coin hem (kofi coin chain) & royal sash frame
+  void _paintKurdishCoin(Canvas canvas, Rect rect, Color accentColor, Color secColor, Color metallic) {
+    final frame = Paint()
+      ..color = metallic.withValues(alpha: subtle ? 0.40 : 0.65)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.95;
+    canvas.drawRRect(_rrect(rect, 3.8), frame);
+
+    final coinFill = Paint()..color = metallic;
+    final coinRing = Paint()
+      ..color = secColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.85;
+    final startX = rect.left + math.max(14.0, borderRadius + 2);
+    final endX = rect.right - math.max(14.0, borderRadius + 2);
+    for (double x = startX; x <= endX; x += 9.5) {
+      canvas.drawCircle(Offset(x, rect.top + 4.2), 1.9, coinFill);
+      canvas.drawCircle(Offset(x, rect.top + 4.2), 1.9, coinRing);
+      canvas.drawCircle(Offset(x, rect.bottom - 4.2), 1.9, coinFill);
+      canvas.drawCircle(Offset(x, rect.bottom - 4.2), 1.9, coinRing);
+    }
+    _drawSideRosettes(canvas, rect, metallic, secColor);
+  }
+
+  /// Bosnia (jelek gold soutache) & Turkey (cepken sirma braid): double gold braid + ornate clasps
+  void _paintSoutacheBraid(
+    Canvas canvas,
+    Rect rect,
+    Color accentColor,
+    Color secColor,
+    Color metallic, {
+    required bool tulipClasps,
+  }) {
+    final innerBraid = Paint()
+      ..color = metallic.withValues(alpha: subtle ? 0.42 : 0.72)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.05;
+    canvas.drawRRect(_rrect(rect, 4.2), innerBraid);
+
+    final pip = Paint()..color = metallic.withValues(alpha: subtle ? 0.55 : 0.92);
+    final startX = rect.left + math.max(16.0, borderRadius + 3);
+    final endX = rect.right - math.max(16.0, borderRadius + 3);
+    for (double x = startX; x <= endX; x += 11.0) {
+      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(x, rect.top + 4.2), width: 4.5, height: 1.8), const Radius.circular(1)), pip);
+      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(x, rect.bottom - 4.2), width: 4.5, height: 1.8), const Radius.circular(1)), pip);
+    }
+
+    if (tulipClasps) {
+      final petal = Paint()..color = metallic;
+      final ring = Paint()
+        ..color = secColor
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 0.9;
+      for (final cx in [rect.left + 8.5, rect.right - 8.5]) {
+        final cy = rect.center.dy;
+        _drawDiamond(canvas, Offset(cx, cy), 3.1, petal);
+        canvas.drawCircle(Offset(cx, cy - 3.0), 1.2, petal);
+        canvas.drawCircle(Offset(cx, cy + 3.0), 1.2, petal);
+        canvas.drawCircle(Offset(cx, cy), 1.2, ring);
+      }
+    } else {
+      _drawSideRosettes(canvas, rect, metallic, secColor);
+    }
+  }
+
+  /// Central Asia (ikat chapan) & Maramures (striped zadii): woven striped selvedge bands + stepped ikat teeth
+  void _paintWovenStripes(Canvas canvas, Rect rect, Color accentColor, Color secColor) {
+    canvas.save();
+    canvas.clipRRect(_rrect(rect, 1.8));
+    final bandA = Paint()..color = accentColor.withValues(alpha: subtle ? 0.48 : 0.90);
+    final bandB = Paint()..color = secColor.withValues(alpha: subtle ? 0.45 : 0.88);
+    canvas.drawRect(Rect.fromLTWH(rect.left + 1.8, rect.top, 4.2, rect.height), bandA);
+    canvas.drawRect(Rect.fromLTWH(rect.left + 6.8, rect.top, 2.2, rect.height), bandB);
+    canvas.drawRect(Rect.fromLTWH(rect.right - 6.0, rect.top, 4.2, rect.height), bandA);
+    canvas.drawRect(Rect.fromLTWH(rect.right - 9.0, rect.top, 2.2, rect.height), bandB);
+
+    for (double y = rect.top + 6; y <= rect.bottom - 6; y += 8.0) {
+      _drawDiamond(canvas, Offset(rect.left + 10.6, y), 1.6, bandA);
+      _drawDiamond(canvas, Offset(rect.right - 10.6, y), 1.6, bandA);
+    }
+    canvas.restore();
+  }
+
+  /// Folk cross-stitch lozenge border
+  void _paintLozengeStitch(Canvas canvas, Rect rect, Color accentColor, Color secColor) {
+    final stitchPaint = Paint()..color = accentColor;
+    final dotPaint = Paint()..color = secColor;
+    final startX = rect.left + math.max(13.0, borderRadius);
+    final endX = rect.right - math.max(13.0, borderRadius);
+    const step = 11.0;
+    for (double x = startX; x <= endX; x += step) {
+      _drawDiamond(canvas, Offset(x, rect.top + 3.8), 2.3, stitchPaint);
+      _drawDiamond(canvas, Offset(x, rect.bottom - 3.8), 2.3, stitchPaint);
+      if (x + step / 2 <= endX) {
+        canvas.drawCircle(Offset(x + step / 2, rect.top + 3.8), 1.0, dotPaint);
+        canvas.drawCircle(Offset(x + step / 2, rect.bottom - 3.8), 1.0, dotPaint);
+      }
+    }
+  }
+
+  void _drawSideRosettes(Canvas canvas, Rect rect, Color fillCol, Color ringCol) {
+    if (subtle || rect.height < 28) return;
+    final dot = Paint()..color = fillCol;
+    final ring = Paint()
+      ..color = ringCol
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.0;
+    for (final p in [
+      Offset(rect.left + 8.5, rect.center.dy),
+      Offset(rect.right - 8.5, rect.center.dy),
+    ]) {
+      canvas.drawCircle(p, 2.5, dot);
+      canvas.drawCircle(p, 3.8, ring);
     }
   }
 
@@ -532,6 +1135,435 @@ class TraditionalButtonBorder extends OutlinedBorder {
   int get hashCode => Object.hash(theme, borderRadius, subtle, compact, overrideBorderColor, side);
 }
 
+/// Horizontal woven folk embroidery strip rendered on hub cards & mini-player.
+class TraditionalTextileBand extends StatelessWidget {
+  final CostumeButtonTheme theme;
+  final double height;
+
+  const TraditionalTextileBand({
+    super.key,
+    required this.theme,
+    this.height = 14,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: height,
+      width: double.infinity,
+      child: CustomPaint(
+        painter: _TraditionalTextileBandPainter(theme),
+      ),
+    );
+  }
+}
+
+class _TraditionalTextileBandPainter extends CustomPainter {
+  final CostumeButtonTheme theme;
+  _TraditionalTextileBandPainter(this.theme);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final bg = Paint()..color = theme.background;
+    canvas.drawRect(Offset.zero & size, bg);
+
+    final edge = Paint()..color = theme.border;
+    canvas.drawRect(Rect.fromLTWH(0, 0, size.width, 1.5), edge);
+    canvas.drawRect(Rect.fromLTWH(0, size.height - 1.5, size.width, 1.5), edge);
+
+    final accent = Paint()..color = theme.accent;
+    final sec = Paint()..color = theme.secondary;
+    final cy = size.height / 2;
+    final ornament = theme.effectiveOrnament;
+
+    if (ornament == 'stripes') {
+      for (double x = 0; x < size.width; x += 18) {
+        canvas.drawRect(Rect.fromLTWH(x, 1.5, 5, size.height - 3), accent);
+        canvas.drawRect(Rect.fromLTWH(x + 7, 1.5, 3, size.height - 3), sec);
+      }
+      return;
+    }
+
+    if (ornament == 'meander') {
+      final p = Paint()
+        ..color = theme.accent
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.4;
+      final path = Path();
+      for (double x = 4; x + 14 < size.width; x += 14) {
+        path.moveTo(x, cy + 3);
+        path.lineTo(x, cy - 3);
+        path.lineTo(x + 8, cy - 3);
+        path.lineTo(x + 8, cy + 3);
+        path.lineTo(x + 4, cy + 3);
+      }
+      canvas.drawPath(path, p);
+      return;
+    }
+
+    for (double x = 10; x < size.width - 6; x += 14) {
+      final r = math.min(3.4, size.height * 0.27);
+      final d = Path()
+        ..moveTo(x, cy - r)
+        ..lineTo(x + r, cy)
+        ..lineTo(x, cy + r)
+        ..lineTo(x - r, cy)
+        ..close();
+      canvas.drawPath(d, accent);
+      canvas.drawCircle(Offset(x + 7, cy), 1.3, sec);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _TraditionalTextileBandPainter oldDelegate) => oldDelegate.theme != theme;
+}
+
+/// Visual miniature traditional costume illustration rendered in Flutter Canvas,
+/// matching the exact silhouettes shown in Unified Portal & Ethnic House.
+class CostumeMiniFigure extends StatelessWidget {
+  final CostumeButtonTheme theme;
+  final double width;
+  final double height;
+
+  const CostumeMiniFigure({
+    super.key,
+    required this.theme,
+    this.width = 36,
+    this.height = 50,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: width,
+      height: height,
+      child: CustomPaint(painter: _CostumeMiniFigurePainter(theme)),
+    );
+  }
+}
+
+class _CostumeMiniFigurePainter extends CustomPainter {
+  final CostumeButtonTheme theme;
+  _CostumeMiniFigurePainter(this.theme);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / 100.0, size.height / 144.0);
+
+    final wood = Paint()..color = const Color(0xFF6B4E34);
+    final woodLight = Paint()..color = const Color(0xFF8C6949);
+    final shirt = Paint()..color = theme.shirtColor;
+    final vest = Paint()..color = theme.vestColor;
+    final skirt = Paint()..color = theme.skirtColor;
+    final sash = Paint()..color = theme.sashColor;
+    final trim = Paint()..color = theme.accent;
+    final head = Paint()..color = theme.headColor;
+
+    // Wooden display stand
+    canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(28, 134, 44, 6), const Radius.circular(3)), wood);
+    canvas.drawRect(const Rect.fromLTWH(47.5, 96, 5, 39), woodLight);
+
+    // Head mannequin & neck
+    canvas.drawRect(const Rect.fromLTWH(46, 30, 8, 8), woodLight);
+    canvas.drawOval(const Rect.fromLTWH(40, 14, 20, 20), Paint()..color = const Color(0xFFD8BC9B));
+
+    // Headwear
+    final h = theme.garmentHead ?? '';
+    if (h == 'fez' || h == 'farion') {
+      final cap = Path()
+        ..moveTo(41, 18)
+        ..lineTo(43, 6)
+        ..lineTo(57, 6)
+        ..lineTo(59, 18)
+        ..close();
+      canvas.drawPath(cap, head);
+      canvas.drawLine(const Offset(56, 7), const Offset(63, 21), Paint()..color = const Color(0xFF1A1414)..strokeWidth = 2);
+    } else if (h == 'papakhi' || h == 'kalpak') {
+      canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(35, 4, 30, 16), const Radius.circular(6)), head);
+    } else if (h == 'doppi' || h == 'zardoppi') {
+      final cap = Path()
+        ..moveTo(39, 17)
+        ..lineTo(43, 8)
+        ..lineTo(57, 8)
+        ..lineTo(61, 17)
+        ..close();
+      canvas.drawPath(cap, head);
+      canvas.drawCircle(const Offset(46, 13), 1.6, trim);
+      canvas.drawCircle(const Offset(54, 13), 1.6, trim);
+    } else if (h == 'coincap') {
+      canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(39, 9, 22, 9), const Radius.circular(4)), head);
+      for (final x in [42.0, 47.0, 53.0, 58.0]) {
+        canvas.drawCircle(Offset(x, 18), 2.0, trim);
+      }
+    } else if (h == 'sajkaca') {
+      final cap = Path()
+        ..moveTo(38, 17)
+        ..lineTo(42, 8)
+        ..lineTo(50, 11)
+        ..lineTo(58, 8)
+        ..lineTo(62, 17)
+        ..close();
+      canvas.drawPath(cap, head);
+    } else if (h.isNotEmpty) {
+      final drape = Path()
+        ..moveTo(36, 16)
+        ..quadraticBezierTo(50, 3, 64, 16)
+        ..lineTo(67, 46)
+        ..lineTo(58, 42)
+        ..lineTo(58, 19)
+        ..lineTo(42, 19)
+        ..lineTo(42, 42)
+        ..lineTo(33, 46)
+        ..close();
+      canvas.drawPath(drape, head);
+    }
+
+    // Sleeves & shirt torso
+    final sleeves = Path()
+      ..moveTo(29, 39)
+      ..lineTo(71, 39)
+      ..lineTo(80, 74)
+      ..lineTo(69, 76)
+      ..lineTo(64, 52)
+      ..lineTo(64, 72)
+      ..lineTo(36, 72)
+      ..lineTo(36, 52)
+      ..lineTo(31, 76)
+      ..lineTo(20, 74)
+      ..close();
+    canvas.drawPath(sleeves, shirt);
+
+    // Lower garment by cut
+    if (theme.garmentCut == 'foustanella') {
+      final kilt = Path()
+        ..moveTo(35, 70)
+        ..lineTo(65, 70)
+        ..lineTo(77, 108)
+        ..lineTo(23, 108)
+        ..close();
+      canvas.drawPath(kilt, shirt);
+      final pleat = Paint()..color = const Color(0xFFD6CFC0)..strokeWidth = 1.6;
+      for (double x = 30; x <= 70; x += 6) {
+        canvas.drawLine(Offset(50 + (x - 50) * 0.55, 70), Offset(x, 108), pleat);
+      }
+      canvas.drawRect(const Rect.fromLTWH(38, 108, 8, 22), shirt);
+      canvas.drawRect(const Rect.fromLTWH(54, 108, 8, 22), shirt);
+      canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(35, 126, 12, 7), const Radius.circular(3)), sash);
+      canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(53, 126, 12, 7), const Radius.circular(3)), sash);
+    } else if (theme.garmentCut == 'trousers') {
+      final leftLeg = Path()
+        ..moveTo(34, 70)
+        ..quadraticBezierTo(24, 96, 36, 126)
+        ..lineTo(48, 126)
+        ..lineTo(50, 84)
+        ..close();
+      final rightLeg = Path()
+        ..moveTo(66, 70)
+        ..quadraticBezierTo(76, 96, 64, 126)
+        ..lineTo(52, 126)
+        ..lineTo(50, 84)
+        ..close();
+      canvas.drawPath(leftLeg, skirt);
+      canvas.drawPath(rightLeg, skirt);
+    } else if (theme.garmentCut == 'robe') {
+      final robe = Path()
+        ..moveTo(31, 39)
+        ..lineTo(69, 39)
+        ..lineTo(74, 126)
+        ..lineTo(26, 126)
+        ..close();
+      canvas.drawPath(robe, vest);
+      if (theme.effectiveOrnament == 'stripes') {
+        for (double x = 32; x <= 66; x += 8) {
+          canvas.drawRect(Rect.fromLTWH(x, 42, 2.5, 82), trim);
+        }
+      }
+      if (theme.effectiveOrnament == 'chokha') {
+        for (final x in [36.0, 39.5, 43.0, 54.0, 57.5, 61.0]) {
+          canvas.drawRect(Rect.fromLTWH(x, 48, 2.2, 11), trim);
+        }
+      }
+    } else {
+      final sk = Path()
+        ..moveTo(35, 70)
+        ..lineTo(65, 70)
+        ..lineTo(75, 126)
+        ..lineTo(25, 126)
+        ..close();
+      canvas.drawPath(sk, skirt);
+      canvas.drawRect(const Rect.fromLTWH(27, 119, 46, 4), trim);
+      if (theme.garmentApron) {
+        const apronRect = Rect.fromLTWH(38, 72, 24, 48);
+        canvas.drawRRect(RRect.fromRectAndRadius(apronRect, const Radius.circular(3)), sash);
+        if (theme.garmentStyle == 'striped') {
+          for (double y = 76; y < 118; y += 7) {
+            canvas.drawRect(Rect.fromLTWH(38, y, 24, 2.5), Paint()..color = const Color(0xFF1A1414));
+          }
+        } else {
+          canvas.drawRect(const Rect.fromLTWH(38, 112, 24, 3.5), trim);
+        }
+      }
+    }
+
+    if (theme.garmentCut != 'robe') {
+      final vLeft = Path()
+        ..moveTo(35, 39)
+        ..lineTo(48, 39)
+        ..lineTo(47, 68)
+        ..lineTo(35, 68)
+        ..close();
+      final vRight = Path()
+        ..moveTo(52, 39)
+        ..lineTo(65, 39)
+        ..lineTo(65, 68)
+        ..lineTo(53, 68)
+        ..close();
+      canvas.drawPath(vLeft, vest);
+      canvas.drawPath(vRight, vest);
+      final trimStroke = Paint()
+        ..color = theme.accent
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.8;
+      canvas.drawPath(vLeft, trimStroke);
+      canvas.drawPath(vRight, trimStroke);
+    }
+
+    // Woven waist sash
+    canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(33, 66, 34, 8), const Radius.circular(3)), sash);
+    canvas.drawRect(const Rect.fromLTWH(34, 69, 32, 2), trim);
+
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _CostumeMiniFigurePainter oldDelegate) => oldDelegate.theme != theme;
+}
+
+/// Read-only banner showing the active country's synced traditional costume
+/// visually (miniature costume figure + Native & English names) with a manual
+/// refresh button. Changing costumes happens in Unified Portal or Ethnic House.
+class TraditionalCostumeBanner extends StatelessWidget {
+  final CostumeButtonTheme theme;
+  final String countryLabel;
+  final VoidCallback? onRefresh;
+  final bool syncing;
+
+  const TraditionalCostumeBanner({
+    super.key,
+    required this.theme,
+    required this.countryLabel,
+    this.onRefresh,
+    this.syncing = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Container(
+        constraints: const BoxConstraints(maxWidth: 800),
+        decoration: ShapeDecoration(
+          color: theme.background.withValues(alpha: 0.94),
+          shape: TraditionalButtonBorder(theme: theme, borderRadius: 16),
+          shadows: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.28),
+              blurRadius: 12,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        child: Row(
+          children: [
+            Container(
+              width: 44,
+              height: 58,
+              decoration: BoxDecoration(
+                color: (theme.background.computeLuminance() > 0.5 ? Colors.black : Colors.white).withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: theme.border.withValues(alpha: 0.7), width: 1.2),
+              ),
+              padding: const EdgeInsets.all(2),
+              child: CostumeMiniFigure(theme: theme, width: 38, height: 52),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    '${countryLabel.toUpperCase()} \u00b7 ${theme.ornamentLabel.toUpperCase()}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: theme.foreground.withValues(alpha: 0.72),
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.6,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    theme.nativeName.isNotEmpty ? theme.nativeName : theme.costumeName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: theme.foreground,
+                      fontSize: 15,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  if (theme.costumeName.isNotEmpty &&
+                      theme.costumeName.toLowerCase() != theme.nativeName.toLowerCase())
+                    Text(
+                      theme.costumeName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: theme.foreground.withValues(alpha: 0.84),
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Synced from Unified Portal & Ethnic House (read-only here)',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: theme.foreground.withValues(alpha: 0.62),
+                      fontSize: 10.5,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (onRefresh != null) ...[
+              const SizedBox(width: 8),
+              IconButton(
+                tooltip: 'Sincronizeaz\u0103 costumul din Portal',
+                onPressed: syncing ? null : onRefresh,
+                icon: syncing
+                    ? SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: theme.iconForeground,
+                        ),
+                      )
+                    : const Icon(Icons.sync, size: 20),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// Singleton read-only store keeping MusicSync's button themes synchronized
 /// with the traditional costumes chosen in Unified Portal & Ethnic House.
 class CostumeThemeStore extends ChangeNotifier {
@@ -545,6 +1577,7 @@ class CostumeThemeStore extends ChangeNotifier {
 
   Map<String, CostumeButtonTheme> get all => Map.unmodifiable(_themes);
   DateTime? get lastSync => _lastSync;
+  bool get syncing => _syncing;
 
   /// Resolves the synced traditional costume theme for a MusicSync theme ID
   /// (e.g. 'bosnia', 'grecia', 'turcia', 'central asia') or display name.
@@ -585,6 +1618,7 @@ class CostumeThemeStore extends ChangeNotifier {
       return false;
     }
     _syncing = true;
+    notifyListeners();
     try {
       final payload = await EthnicSync.fetchCostumeThemes();
       if (payload == null) return false;
@@ -610,7 +1644,6 @@ class CostumeThemeStore extends ChangeNotifier {
         } catch (e) {
           debugPrint('[CostumeThemeStore] save cache failed: $e');
         }
-        notifyListeners();
       }
       return true;
     } catch (e) {
@@ -618,6 +1651,7 @@ class CostumeThemeStore extends ChangeNotifier {
       return false;
     } finally {
       _syncing = false;
+      notifyListeners();
     }
   }
 

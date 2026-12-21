@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../themes/app_themes.dart';
+import '../themes/costume_button_theme.dart';
 import '../themes/theme_provider.dart';
 
 class DynamicPlayer extends StatefulWidget {
@@ -18,6 +19,7 @@ class _DynamicPlayerState extends State<DynamicPlayer> {
   Widget build(BuildContext context) {
     final themeProvider = Provider.of<ThemeProvider>(context);
     final currentTheme = themeProvider.currentTheme;
+    final costume = themeProvider.currentCostumeTheme;
     
     // Extragem culorile playerului bazate pe starea curentă a melodiei
     final playerColors = currentTheme.playerMoods[_currentMood] ?? currentTheme.playerMoods[SongMood.chill]!;
@@ -31,16 +33,15 @@ class _DynamicPlayerState extends State<DynamicPlayer> {
             final isSelected = currentTheme.id == theme.id;
             return Padding(
               padding: const EdgeInsets.symmetric(horizontal: 4.0),
-              child: ElevatedButton(
-                style: isSelected
-                    ? null
-                    : ElevatedButton.styleFrom(
-                        backgroundColor: currentTheme.cardBackground,
-                        foregroundColor: currentTheme.textColor,
-                      ),
-                onPressed: () => themeProvider.switchTheme(theme.id),
-                child: Text(theme.name),
-              ),
+              child: isSelected
+                  ? ElevatedButton(
+                      onPressed: () => themeProvider.switchTheme(theme.id),
+                      child: Text(theme.name),
+                    )
+                  : OutlinedButton(
+                      onPressed: () => themeProvider.switchTheme(theme.id),
+                      child: Text(theme.name),
+                    ),
             );
           }).toList(),
         ),
@@ -106,29 +107,30 @@ class _DynamicPlayerState extends State<DynamicPlayer> {
                 ],
               ),
               
-              // Controale
+              // Controale în tema costumului tradițional
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   IconButton(
-                    icon: const Icon(Icons.skip_previous, size: 36),
-                    color: playerColors.textColor,
+                    icon: const Icon(Icons.skip_previous, size: 30),
                     onPressed: () {},
                   ),
-                  const SizedBox(width: 20),
-                  CircleAvatar(
-                    radius: 30,
-                    backgroundColor: Colors.white,
-                    child: IconButton(
-                      icon: Icon(_isPlaying ? Icons.pause : Icons.play_arrow, size: 30),
-                      color: const Color(0xFF1A2530),
-                      onPressed: () => setState(() => _isPlaying = !_isPlaying),
-                    ),
-                  ),
-                  const SizedBox(width: 20),
+                  const SizedBox(width: 18),
                   IconButton(
-                    icon: const Icon(Icons.skip_next, size: 36),
-                    color: playerColors.textColor,
+                    style: costume == null
+                        ? null
+                        : IconButton.styleFrom(
+                            backgroundColor: costume.background,
+                            foregroundColor: costume.foreground,
+                            minimumSize: const Size(62, 62),
+                            shape: TraditionalButtonBorder(theme: costume, borderRadius: 20, compact: true),
+                          ),
+                    icon: Icon(_isPlaying ? Icons.pause : Icons.play_arrow, size: 34),
+                    onPressed: () => setState(() => _isPlaying = !_isPlaying),
+                  ),
+                  const SizedBox(width: 18),
+                  IconButton(
+                    icon: const Icon(Icons.skip_next, size: 30),
                     onPressed: () {},
                   ),
                 ],

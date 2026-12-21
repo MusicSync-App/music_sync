@@ -25,7 +25,7 @@ void main() {
     expect(normalizePortalCountryId('unknown-place'), isNull);
   });
 
-  test('CostumeButtonTheme parses Unified Portal /api/hub/costumes payload', () {
+  test('CostumeButtonTheme parses Unified Portal /api/hub/costumes payload including garment and colors', () {
     final parsed = CostumeButtonTheme.fromApiCountry({
       'country': 'bosnia',
       'selectedId': 'fermen-costume',
@@ -33,6 +33,19 @@ void main() {
         'id': 'fermen-costume',
         'name': 'Fermen and \u0161areni pojas',
         'nativeName': 'Fermen i \u0161areni pojas',
+        'colors': {
+          'shirt': '#F6F0E4',
+          'vest': '#1A2A4A',
+          'skirt': '#30202A',
+          'sash': '#9A2424',
+          'head': '#8E1B22',
+        },
+        'garment': {
+          'cut': 'trousers',
+          'head': 'fez',
+          'apron': false,
+          'style': null,
+        },
         'buttonTheme': {
           'background': '#1A2A4A',
           'foreground': '#FFFBF2',
@@ -50,10 +63,28 @@ void main() {
     expect(parsed.displayLabel, 'Fermen i \u0161areni pojas \u00b7 Fermen and \u0161areni pojas');
     expect(parsed.background, const Color(0xFF1A2A4A));
     expect(parsed.border, const Color(0xFFD4A843));
-    expect(parsed.pattern, 'braid');
+    expect(parsed.garmentCut, 'trousers');
+    expect(parsed.garmentHead, 'fez');
+    expect(parsed.garmentApron, isFalse);
+    expect(parsed.effectiveOrnament, 'bosnia_braid');
 
     final roundTrip = CostumeButtonTheme.fromJson(parsed.toJson());
     expect(roundTrip, parsed);
+  });
+
+  test('All 11 default countries resolve distinct traditional ornaments and garment silhouettes', () {
+    expect(kDefaultCostumeButtonThemes.length, 11);
+    expect(kDefaultCostumeButtonThemes['greece']!.effectiveOrnament, 'meander');
+    expect(kDefaultCostumeButtonThemes['romania']!.effectiveOrnament, 'tree');
+    expect(kDefaultCostumeButtonThemes['serbia']!.effectiveOrnament, 'star');
+    expect(kDefaultCostumeButtonThemes['georgia']!.effectiveOrnament, 'chokha');
+    expect(kDefaultCostumeButtonThemes['azerbaijan']!.effectiveOrnament, 'buta');
+    expect(kDefaultCostumeButtonThemes['iran']!.effectiveOrnament, 'buta');
+    expect(kDefaultCostumeButtonThemes['armenia']!.effectiveOrnament, 'taraz');
+    expect(kDefaultCostumeButtonThemes['kurdistan']!.effectiveOrnament, 'kurd_coin');
+    expect(kDefaultCostumeButtonThemes['turkey']!.effectiveOrnament, 'turkey_braid');
+    expect(kDefaultCostumeButtonThemes['bosnia']!.effectiveOrnament, 'bosnia_braid');
+    expect(kDefaultCostumeButtonThemes['central_asia']!.effectiveOrnament, 'stripes');
   });
 
   test('ThemeProvider styles all Material button themes using active country traditional costume', () {
@@ -69,9 +100,9 @@ void main() {
     expect(theme.textButtonTheme.style?.shape?.resolve({}), isA<TraditionalButtonBorder>());
     expect(theme.iconButtonTheme.style?.shape?.resolve({}), isA<TraditionalButtonBorder>());
     expect(theme.floatingActionButtonTheme.shape, isA<TraditionalButtonBorder>());
+    expect(theme.popupMenuTheme.shape, isA<TraditionalButtonBorder>());
     expect(theme.elevatedButtonTheme.style?.backgroundColor?.resolve({}), bosniaCostume.background);
 
-    // Verify updating the store updates ThemeProvider's buttons immediately
     const customBosnia = CostumeButtonTheme(
       country: 'bosnia',
       costumeId: 'test-bosnia',
@@ -88,37 +119,67 @@ void main() {
     );
     CostumeThemeStore.instance.applyForTest(customBosnia);
     expect(provider.themeData.elevatedButtonTheme.style?.backgroundColor?.resolve({}), const Color(0xFF223344));
-    // Restore default
     CostumeThemeStore.instance.applyForTest(kDefaultCostumeButtonThemes['bosnia']!);
     provider.dispose();
   });
 
-  testWidgets('TraditionalButtonBorder paints cleanly for braid, stitch, and stripes buttons', (tester) async {
-    for (final country in ['bosnia', 'romania', 'central_asia']) {
-      final costume = kDefaultCostumeButtonThemes[country]!;
+  testWidgets('Traditional buttons, textile bands, mini figures, and banner paint cleanly for all 11 countries', (tester) async {
+    const themeIdByCountry = <String, String>{
+      'armenia': 'armenia',
+      'azerbaijan': 'azerbaidjan',
+      'bosnia': 'bosnia',
+      'central_asia': 'central asia',
+      'georgia': 'georgia',
+      'greece': 'grecia',
+      'iran': 'iran',
+      'kurdistan': 'kurdistan',
+      'romania': 'romania',
+      'serbia': 'serbia',
+      'turkey': 'turcia',
+    };
+
+    for (final entry in themeIdByCountry.entries) {
+      final costume = kDefaultCostumeButtonThemes[entry.key]!;
       final provider = ThemeProvider();
-      if (country == 'bosnia') provider.switchTheme('bosnia');
-      if (country == 'central_asia') provider.switchTheme('central asia');
+      provider.switchTheme(entry.value);
       await tester.pumpWidget(
         MaterialApp(
           theme: provider.themeData,
           home: Scaffold(
-            body: Wrap(
-              spacing: 8,
-              children: [
-                ElevatedButton(onPressed: () {}, child: Text(costume.displayLabel)),
-                FilledButton(onPressed: () {}, child: const Text('Play')),
-                OutlinedButton(onPressed: () {}, child: const Text('Save')),
-                TextButton(onPressed: () {}, child: const Text('More')),
-                IconButton(onPressed: () {}, icon: const Icon(Icons.music_note)),
-              ],
+            body: SingleChildScrollView(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                children: [
+                  TraditionalTextileBand(theme: costume),
+                  const SizedBox(height: 8),
+                  TraditionalCostumeBanner(
+                    theme: costume,
+                    countryLabel: entry.key,
+                    onRefresh: () {},
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      ElevatedButton.icon(onPressed: () {}, icon: const Icon(Icons.play_arrow), label: const Text('Play')),
+                      FilledButton.icon(onPressed: () {}, icon: const Icon(Icons.download), label: const Text('Download')),
+                      OutlinedButton.icon(onPressed: () {}, icon: const Icon(Icons.favorite_border), label: const Text('Save')),
+                      TextButton(onPressed: () {}, child: const Text('More')),
+                      IconButton(onPressed: () {}, icon: const Icon(Icons.skip_next)),
+                      CostumeMiniFigure(theme: costume),
+                    ],
+                  ),
+                ],
+              ),
             ),
-            floatingActionButton: FloatingActionButton(onPressed: () {}, child: const Icon(Icons.add)),
+            floatingActionButton: FloatingActionButton(onPressed: () {}, child: const Icon(Icons.my_location)),
           ),
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.byType(ElevatedButton), findsOneWidget);
+      expect(find.byType(TraditionalCostumeBanner), findsOneWidget);
+      expect(find.byType(CostumeMiniFigure), findsNWidgets(2));
       provider.dispose();
     }
   });
