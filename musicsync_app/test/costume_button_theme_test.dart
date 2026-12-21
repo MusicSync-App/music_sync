@@ -1,0 +1,125 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:musicsync_app/themes/costume_button_theme.dart';
+import 'package:musicsync_app/themes/theme_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
+
+  test('normalizePortalCountryId maps all MusicSync theme IDs and Romanian names', () {
+    expect(normalizePortalCountryId('bosnia'), 'bosnia');
+    expect(normalizePortalCountryId('grecia'), 'greece');
+    expect(normalizePortalCountryId('turcia'), 'turkey');
+    expect(normalizePortalCountryId('azerbaidjan'), 'azerbaijan');
+    expect(normalizePortalCountryId('central asia'), 'central_asia');
+    expect(normalizePortalCountryId('Asia Central\u0103'), 'central_asia');
+    expect(normalizePortalCountryId('Rom\u00e2nia'), 'romania');
+    expect(normalizePortalCountryId('S\u00e2rbia'), 'serbia');
+    expect(normalizePortalCountryId('Georgia'), 'georgia');
+    expect(normalizePortalCountryId('armenia'), 'armenia');
+    expect(normalizePortalCountryId('iran'), 'iran');
+    expect(normalizePortalCountryId('kurdistan'), 'kurdistan');
+    expect(normalizePortalCountryId('unknown-place'), isNull);
+  });
+
+  test('CostumeButtonTheme parses Unified Portal /api/hub/costumes payload', () {
+    final parsed = CostumeButtonTheme.fromApiCountry({
+      'country': 'bosnia',
+      'selectedId': 'fermen-costume',
+      'selected': {
+        'id': 'fermen-costume',
+        'name': 'Fermen and \u0161areni pojas',
+        'nativeName': 'Fermen i \u0161areni pojas',
+        'buttonTheme': {
+          'background': '#1A2A4A',
+          'foreground': '#FFFBF2',
+          'accent': '#D4A843',
+          'accentForeground': '#1B1410',
+          'secondary': '#9A2424',
+          'border': '#D4A843',
+          'pattern': 'braid',
+          'motif': 'lozenge',
+        },
+      },
+    });
+    expect(parsed.country, 'bosnia');
+    expect(parsed.costumeId, 'fermen-costume');
+    expect(parsed.displayLabel, 'Fermen i \u0161areni pojas');
+    expect(parsed.background, const Color(0xFF1A2A4A));
+    expect(parsed.border, const Color(0xFFD4A843));
+    expect(parsed.pattern, 'braid');
+
+    final roundTrip = CostumeButtonTheme.fromJson(parsed.toJson());
+    expect(roundTrip, parsed);
+  });
+
+  test('ThemeProvider styles all Material button themes using active country traditional costume', () {
+    final provider = ThemeProvider();
+    provider.switchTheme('bosnia');
+    final bosniaCostume = provider.currentCostumeTheme!;
+    expect(bosniaCostume.country, 'bosnia');
+
+    final theme = provider.themeData;
+    expect(theme.elevatedButtonTheme.style?.shape?.resolve({}), isA<TraditionalButtonBorder>());
+    expect(theme.filledButtonTheme.style?.shape?.resolve({}), isA<TraditionalButtonBorder>());
+    expect(theme.outlinedButtonTheme.style?.shape?.resolve({}), isA<TraditionalButtonBorder>());
+    expect(theme.textButtonTheme.style?.shape?.resolve({}), isA<TraditionalButtonBorder>());
+    expect(theme.iconButtonTheme.style?.shape?.resolve({}), isA<TraditionalButtonBorder>());
+    expect(theme.floatingActionButtonTheme.shape, isA<TraditionalButtonBorder>());
+    expect(theme.elevatedButtonTheme.style?.backgroundColor?.resolve({}), bosniaCostume.background);
+
+    // Verify updating the store updates ThemeProvider's buttons immediately
+    const customBosnia = CostumeButtonTheme(
+      country: 'bosnia',
+      costumeId: 'test-bosnia',
+      costumeName: 'Test Bosnia Costume',
+      nativeName: 'Test Bosnia',
+      background: Color(0xFF223344),
+      foreground: Color(0xFFFFFBF2),
+      accent: Color(0xFFE0B040),
+      accentForeground: Color(0xFF1B1410),
+      secondary: Color(0xFF882233),
+      border: Color(0xFFE0B040),
+      pattern: 'stitch',
+      motif: 'star',
+    );
+    CostumeThemeStore.instance.applyForTest(customBosnia);
+    expect(provider.themeData.elevatedButtonTheme.style?.backgroundColor?.resolve({}), const Color(0xFF223344));
+    // Restore default
+    CostumeThemeStore.instance.applyForTest(kDefaultCostumeButtonThemes['bosnia']!);
+    provider.dispose();
+  });
+
+  testWidgets('TraditionalButtonBorder paints cleanly for braid, stitch, and stripes buttons', (tester) async {
+    for (final country in ['bosnia', 'romania', 'central_asia']) {
+      final costume = kDefaultCostumeButtonThemes[country]!;
+      final provider = ThemeProvider();
+      if (country == 'bosnia') provider.switchTheme('bosnia');
+      if (country == 'central_asia') provider.switchTheme('central asia');
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: provider.themeData,
+          home: Scaffold(
+            body: Wrap(
+              spacing: 8,
+              children: [
+                ElevatedButton(onPressed: () {}, child: Text(costume.displayLabel)),
+                FilledButton(onPressed: () {}, child: const Text('Play')),
+                OutlinedButton(onPressed: () {}, child: const Text('Save')),
+                TextButton(onPressed: () {}, child: const Text('More')),
+                IconButton(onPressed: () {}, icon: const Icon(Icons.music_note)),
+              ],
+            ),
+            floatingActionButton: FloatingActionButton(onPressed: () {}, child: const Icon(Icons.add)),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(ElevatedButton), findsOneWidget);
+      provider.dispose();
+    }
+  });
+}

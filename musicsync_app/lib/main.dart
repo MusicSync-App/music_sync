@@ -20,6 +20,7 @@ import 'dart:math';
 
 // Importurile tale de teme și widget-uri
 import 'themes/theme_provider.dart';
+import 'themes/costume_button_theme.dart';
 import 'themes/app_themes.dart';
 import 'widgets/dynamic_player.dart';
 import 'download_service.dart';
@@ -713,6 +714,8 @@ void main() async {
   await ThemePhotos.instance.init();
   await UserThemes.instance.load(); // țările adăugate din "Alege tema"
   await SharedThemes.instance.init(); // temele comune salvate local (offline)
+  await CostumeThemeStore.instance.init(); // costume tradi?ionale sincronizate din Portal
+  unawaited(CostumeThemeStore.instance.sync());
   await RemoteServices.loadCachedAdminFlag();
   await RadioFavorites.instance.load();
   LibraryEvents.onPlaylistChanged = GlobalAudioState.instance.refreshPlaylistFromDisk;
@@ -935,7 +938,6 @@ class _MainHubScreenState extends State<MainHubScreen> with WidgetsBindingObserv
                   Align(
                     alignment: Alignment.centerRight,
                     child: TextButton.icon(
-                      style: TextButton.styleFrom(foregroundColor: Colors.white70),
                       icon: const Icon(Icons.outbox, size: 18),
                       label: const Text('Trimiterile mele'),
                       onPressed: () => Navigator.push(ctx, MaterialPageRoute(builder: (_) => const MySubmissionsScreen())),
@@ -956,7 +958,7 @@ class _MainHubScreenState extends State<MainHubScreen> with WidgetsBindingObserv
                   const SizedBox(height: 8),
                   Expanded(
                     child: AnimatedBuilder(
-                      animation: Listenable.merge([ThemePhotos.instance, UserThemes.instance, SharedThemes.instance]),
+                      animation: Listenable.merge([ThemePhotos.instance, UserThemes.instance, SharedThemes.instance, CostumeThemeStore.instance]),
                       builder: (context, _) {
                       // Temele incluse + țările adăugate de utilizator.
                       final themes = [
@@ -980,8 +982,6 @@ class _MainHubScreenState extends State<MainHubScreen> with WidgetsBindingObserv
                             padding: const EdgeInsets.only(bottom: 16),
                             child: OutlinedButton.icon(
                               style: OutlinedButton.styleFrom(
-                                foregroundColor: Colors.white,
-                                side: const BorderSide(color: Colors.white24),
                                 padding: const EdgeInsets.symmetric(vertical: 16),
                               ),
                               icon: const Icon(Icons.add_location_alt),
@@ -1006,7 +1006,7 @@ class _MainHubScreenState extends State<MainHubScreen> with WidgetsBindingObserv
                           },
                           child: Container(
                             margin: const EdgeInsets.only(bottom: 12),
-                            height: 110,
+                            height: 120,
                             decoration: BoxDecoration(
                               borderRadius: BorderRadius.circular(18),
                               border: Border.all(color: isSelected ? accent : Colors.white12, width: isSelected ? 2.5 : 1),
@@ -1046,6 +1046,26 @@ class _MainHubScreenState extends State<MainHubScreen> with WidgetsBindingObserv
                                           ]),
                                           const SizedBox(height: 4),
                                           Text(name, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold, shadows: [Shadow(color: Colors.black, blurRadius: 8)])),
+                                          Builder(builder: (_) {
+                                            final costume = CostumeThemeStore.instance.forTheme(id, themeName: name);
+                                            if (costume == null) return const SizedBox.shrink();
+                                            return Container(
+                                              constraints: const BoxConstraints(maxWidth: 190),
+                                              margin: const EdgeInsets.only(top: 3),
+                                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                              decoration: BoxDecoration(
+                                                color: costume.background.withValues(alpha: 0.9),
+                                                borderRadius: BorderRadius.circular(8),
+                                                border: Border.all(color: costume.border, width: 1.1),
+                                              ),
+                                              child: Text(
+                                                'Costum: ${costume.displayLabel}',
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: TextStyle(color: costume.foreground, fontSize: 10.5, fontWeight: FontWeight.w600),
+                                              ),
+                                            );
+                                          }),
                                         ]),
                                         const Spacer(),
                                         if (isSelected) Container(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6), decoration: BoxDecoration(color: accent, borderRadius: BorderRadius.circular(20)), child: const Text('Activ', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold))),
@@ -2525,6 +2545,7 @@ class _MusicSyncHomePageState extends State<MusicSyncHomePage> {
       final creds = await _googleSignIn.signIn();
       if (creds != null) {
         GoogleAuthManager.lastCredentials = creds;
+        unawaited(CostumeThemeStore.instance.sync(force: true));
         setState(() => _credentials = creds);
         if (creds.accessToken != null) await _fetchAndSaveUserEmail(creds.accessToken!);
         await _fetchPlaylists();
@@ -2540,6 +2561,7 @@ class _MusicSyncHomePageState extends State<MusicSyncHomePage> {
     try {
       await _googleSignIn.signOut();
       GoogleAuthManager.lastCredentials = null;
+      unawaited(CostumeThemeStore.instance.sync(force: true));
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove('user_logged_email');
       await prefs.remove(kDownloaderPlaylistsCacheKey);

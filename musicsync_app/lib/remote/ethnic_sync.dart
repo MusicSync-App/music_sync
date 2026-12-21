@@ -139,6 +139,34 @@ class EthnicSync {
   }
 
   /// Posturile puse la favorite în joc (sau pe alt dispozitiv) care lipsesc aici.
+  // ?? Costume tradi?ionale (doar citire GET ? editarea se face din Portal / Ethnic House) ??
+
+  /// Cite?te costumele tradi?ionale selectate pentru fiecare ?ar? din Unified
+  /// Portal / Ethnic House (GET /api/hub/costumes). Folose?te contul Google
+  /// conectat c?nd exist?, altfel cite?te costumele implicite. MusicSync nu
+  /// trimite niciodat? POST pentru modificarea costumelor.
+  static Future<Map<String, dynamic>?> fetchCostumeThemes() async {
+    http.Response? res = await _call('GET', '/api/hub/costumes');
+    if (res == null) {
+      // Neconectat la Google -> citire public? (GET) a costumelor implicite
+      try {
+        res = await http
+            .get(Uri.parse('$baseUrl/api/hub/costumes'), headers: const {'Accept': 'application/json'})
+            .timeout(const Duration(seconds: 15));
+      } catch (e) {
+        debugPrint('[EthnicSync] GET /api/hub/costumes (anon): $e');
+        return null;
+      }
+    }
+    if (res.statusCode != 200) return null;
+    try {
+      final decoded = jsonDecode(utf8.decode(res.bodyBytes));
+      return decoded is Map<String, dynamic> ? decoded : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   static Future<List<RadioStation>> remoteFavorites() async {
     final res = await _call('GET', '/api/music/favorites');
     if (res == null || res.statusCode != 200) return const [];

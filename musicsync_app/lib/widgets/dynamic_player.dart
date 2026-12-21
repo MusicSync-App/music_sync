@@ -32,11 +32,12 @@ class _DynamicPlayerState extends State<DynamicPlayer> {
             return Padding(
               padding: const EdgeInsets.symmetric(horizontal: 4.0),
               child: ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: isSelected ? currentTheme.accentColor : currentTheme.cardBackground,
-                  foregroundColor: isSelected ? Colors.white : currentTheme.textColor,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                ),
+                style: isSelected
+                    ? null
+                    : ElevatedButton.styleFrom(
+                        backgroundColor: currentTheme.cardBackground,
+                        foregroundColor: currentTheme.textColor,
+                      ),
                 onPressed: () => themeProvider.switchTheme(theme.id),
                 child: Text(theme.name),
               ),
