@@ -1604,7 +1604,7 @@ class PersistentBottomMiniPlayer extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                     child: Row(
                       children: [
-                        Icon(radio != null ? Icons.radio : Icons.music_note, color: costume?.border ?? theme.colorScheme.primary),
+                        Icon(radio != null ? Icons.radio : Icons.music_note, color: costume == null ? theme.colorScheme.primary : readableOn(costume.border, theme.cardColor, contrast: 3.5)),
                         const SizedBox(width: 12),
                         Expanded(
                           child: Column(

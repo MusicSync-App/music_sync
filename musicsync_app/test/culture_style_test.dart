@@ -53,6 +53,19 @@ void main() {
     }
   });
 
+  test('small texts in the colour of a thread are always readable on the card', () {
+    double ratio(Color a, Color b) {
+      final x = a.computeLuminance() + 0.05, y = b.computeLuminance() + 0.05;
+      return x > y ? x / y : y / x;
+    }
+
+    for (final bg in appThemes.values.map((t) => t.cardBackground)) {
+      for (final thread in const [Color(0xFF141210), Color(0xFFB3202A), Color(0xFF1E4E8A), Color(0xFFC9A13B), Color(0xFFF2EEE6)]) {
+        expect(ratio(readableOn(thread, bg), bg), greaterThanOrEqualTo(4.5));
+      }
+    }
+  });
+
   test('a country added by the user has embroidered buttons too, and the lettering nearest to it', () {
     final t = appThemes['grecia']!;
     final own = costumeFromCountryTheme(CountryTheme(

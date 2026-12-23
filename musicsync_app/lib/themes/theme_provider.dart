@@ -130,7 +130,7 @@ class ThemeProvider extends ChangeNotifier {
       colorScheme: ColorScheme.fromSeed(
         seedColor: _currentTheme.accentColor,
         primary: _currentTheme.accentColor,
-        secondary: costume?.accent ?? _currentTheme.accentColor,
+        secondary: costume == null ? _currentTheme.accentColor : readableOn(costume.accent, surface),
         surface: surface,
         onSurface: onSurface,
         onSurfaceVariant: onSurface.withValues(alpha: 0.7),
@@ -160,7 +160,7 @@ class ThemeProvider extends ChangeNotifier {
       ),
       listTileTheme: ListTileThemeData(
         titleTextStyle: lettering(16, onSurface),
-        iconColor: costume == null ? null : (surface.computeLuminance() > 0.5 ? costume.iconFill : costume.border),
+        iconColor: costume == null ? null : readableOn(costume.border, surface, contrast: 3.5),
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: surface,

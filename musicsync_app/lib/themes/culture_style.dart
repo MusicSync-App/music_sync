@@ -55,6 +55,22 @@ CultureFont? cultureFontFor(String? country) {
   return null;
 }
 
+/// [color] împins spre alb sau negru doar cât trebuie ca să se citească pe
+/// [background]: multe costume au fire (bleumarin, vișiniu) aproape de fundal.
+Color readableOn(Color color, Color background, {double contrast = 4.5}) {
+  double ratio(Color c) {
+    final a = c.computeLuminance() + 0.05, b = background.computeLuminance() + 0.05;
+    return a > b ? a / b : b / a;
+  }
+
+  final towards = background.computeLuminance() > 0.35 ? Colors.black : Colors.white;
+  for (var t = 0.0; t < 1; t += 0.08) {
+    final c = Color.lerp(color, towards, t)!;
+    if (ratio(c) >= contrast) return c;
+  }
+  return towards;
+}
+
 /// Stilul de scris al costumului: [base] cu litera culturii lui.
 TextStyle cultureText(CostumeButtonTheme? costume, [TextStyle base = const TextStyle()]) {
   final font = cultureFontFor(costume?.country);
