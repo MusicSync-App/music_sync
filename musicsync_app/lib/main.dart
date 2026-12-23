@@ -968,12 +968,12 @@ class _MainHubScreenState extends State<MainHubScreen> with WidgetsBindingObserv
                   ),
                   Align(
                     alignment: Alignment.centerRight,
-                    child: TextButton.icon(
+                    child: Padding(padding: const EdgeInsets.only(right: 14, bottom: 4), child: TextButton.icon(
                       style: TextButton.styleFrom(foregroundColor: Colors.white), // foaia e mereu închisă la culoare
                       icon: const Icon(Icons.outbox, size: 18),
                       label: const Text('Trimiterile mele'),
                       onPressed: () => Navigator.push(ctx, MaterialPageRoute(builder: (_) => const MySubmissionsScreen())),
-                    ),
+                    )),
                   ),
                   Consumer<ThemeProvider>(
                     builder: (context, provider, _) => SwitchListTile(
@@ -1070,6 +1070,7 @@ class _MainHubScreenState extends State<MainHubScreen> with WidgetsBindingObserv
                                 fit: StackFit.expand,
                                 children: [
                                   Row(
+                                    crossAxisAlignment: CrossAxisAlignment.stretch,
                                     children: photos.isEmpty
                                         ? [Expanded(child: Container(color: bg))]
                                         : photos.map((photo) => Expanded(
@@ -1097,7 +1098,9 @@ class _MainHubScreenState extends State<MainHubScreen> with WidgetsBindingObserv
                                               ),
                                           ]),
                                           const SizedBox(height: 4),
-                                          Text(name, style: cultureText(rowCostume, const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold, shadows: [Shadow(color: Colors.black, blurRadius: 8)]))),
+                                          Text(name, style: cultureText(rowCostume, bg.computeLuminance() > 0.5
+                                              ? const TextStyle(color: Color(0xFF1A2A3A), fontSize: 20, fontWeight: FontWeight.bold)
+                                              : const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold, shadows: [Shadow(color: Colors.black, blurRadius: 8)]))),
                                           Builder(builder: (_) {
                                             final costume = CostumeThemeStore.instance.forTheme(id, themeName: name);
                                             if (costume == null || costume.costumeId.isEmpty) return const SizedBox.shrink();
@@ -1206,7 +1209,7 @@ class _MainHubScreenState extends State<MainHubScreen> with WidgetsBindingObserv
     return Scaffold(
       backgroundColor: currentCountryTheme.scaffoldBackground,
       appBar: AppBar(
-        title: const Text("MusicSync Hub", style: TextStyle(fontWeight: FontWeight.bold)),
+        title: const FitTitle("MusicSync Hub"),
         actions: [
           if (_userEmail != null && _userEmail!.isNotEmpty)
             Padding(
@@ -1215,7 +1218,8 @@ class _MainHubScreenState extends State<MainHubScreen> with WidgetsBindingObserv
                 child: Chip(
                   avatar: const Icon(Icons.person, size: 16),
                   label: Text(
-                    _userName ?? _userEmail!, 
+                    // doar prenumele: lângă el trebuie să încapă și titlul
+                    (_userName ?? _userEmail!).trim().split(RegExp(r'[ @]')).first,
                     style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)
                   ),
                 ),
@@ -1415,7 +1419,7 @@ class _MainHubScreenState extends State<MainHubScreen> with WidgetsBindingObserv
 /// Card de pe ecranul principal. Toate au aceeași mărime, indiferent de
 /// lungimea textului.
 class _HubCard extends StatelessWidget {
-  static const double height = 168;
+  static const double height = 192;
 
   final IconData icon;
   final String title;
@@ -1460,17 +1464,10 @@ class _HubCard extends StatelessWidget {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              if (costume != null && !offline)
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  top: 0,
-                  child: TraditionalTextileBand(theme: costume, height: 11),
-                ),
               InkWell(
                 onTap: offline ? null : onTap,
                 child: Padding(
-                  padding: EdgeInsets.fromLTRB(18, costume != null && !offline ? 20 : 16, 18, 14),
+                  padding: EdgeInsets.fromLTRB(24, 18, 24, 18),
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
@@ -1490,10 +1487,9 @@ class _HubCard extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 10),
-                      Text(
+                      FitTitle(
                         title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                        alignment: Alignment.center,
                         style: cultureText(costume, TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: offline ? Colors.grey : null)),
                       ),
                       const SizedBox(height: 3),
@@ -1558,7 +1554,7 @@ class PersistentBottomMiniPlayer extends StatelessWidget {
         final totalCount = audioState.playlistFiles.length;
         final currentPos = audioState.currentIndex + 1;
 
-        final titleText = radio != null ? (audioState.radioNowPlaying ?? radio.name) : audioState.currentSongTitle;
+        final titleText = radio != null ? (radioSongLabel(audioState.radioNowPlaying, stationName: radio.name) ?? radio.name) : audioState.currentSongTitle;
         final subtitleText = radio != null
             ? (audioState.radioStatus ??
                 "📻 ${radio.name}${radio.fmFrequency != null ? ' • ${radio.fmFrequency}' : ''}")
@@ -1830,7 +1826,7 @@ class _LocalLibraryScreenState extends State<LocalLibraryScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text("Bibliotecă Locală"),
+        title: const FitTitle("Bibliotecă Locală"),
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh),
@@ -2964,7 +2960,7 @@ class _MusicSyncHomePageState extends State<MusicSyncHomePage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text("Downloader & Sync"),
+        title: const FitTitle("Downloader & Sync"),
         actions: [
           if (isLoggedIn)
             IconButton(

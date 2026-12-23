@@ -112,7 +112,13 @@ String? radioSongLabel(String? raw, {String? stationName}) {
   }
   if (t.length < 3 || RegExp(r'^(https?://|www\.)', caseSensitive: false).hasMatch(t)) return null;
   final song = parseIcyTitle(t);
-  if (song != null) return '${song.artist} – ${song.title}';
+  if (song != null) {
+    // unele posturi trimit artistul de două ori: "Artist - Artist - Titlu"
+    var title = song.title;
+    final again = RegExp('^${RegExp.escape(song.artist)}\\s+[-–]\\s+', caseSensitive: false);
+    if (title.replaceFirst(again, '').isNotEmpty) title = title.replaceFirst(again, '');
+    return '${song.artist} – $title';
+  }
   // fără " - ": un titlu, dacă nu e reclamă / jingle / numele postului
   if (parseIcyTitle('$t - x') == null) return null;
   final lower = t.toLowerCase();

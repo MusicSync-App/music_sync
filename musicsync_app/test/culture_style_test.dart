@@ -32,6 +32,7 @@ void main() {
   test('the song a station sends stands next to its name; its own name, ads and links do not', () {
     expect(radioSongLabel('Queen - Bohemian Rhapsody', stationName: 'Kiss FM'), 'Queen – Bohemian Rhapsody');
     expect(radioSongLabel('Kiss FM - Queen - Radio Ga Ga', stationName: 'Kiss FM'), 'Queen – Radio Ga Ga');
+    expect(radioSongLabel('Saban Saulic - Saban Saulic - Ako imam pravo', stationName: 'STIL RADIO'), 'Saban Saulic – Ako imam pravo');
     expect(radioSongLabel('Simon &amp; Garfunkel - Cecilia', stationName: 'X'), 'Simon & Garfunkel – Cecilia');
     expect(radioSongLabel('Marș triumfal', stationName: 'Radio Clasic'), 'Marș triumfal');
     expect(radioSongLabel('Kiss FM', stationName: 'Kiss FM 100.6'), isNull);

@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'background_jobs.dart';
 import 'library_sync.dart';
+import 'themes/culture_style.dart';
 import 'main.dart' show GoogleAuthManager, PersistentBottomMiniPlayer;
 
 // ==========================================
@@ -128,7 +129,7 @@ class _LibrarySyncScreenState extends State<LibrarySyncScreen> {
     final report = _report;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Sync Bibliotecă')),
+      appBar: AppBar(title: const FitTitle('Sync Bibliotecă')),
       body: Column(
         children: [
           Card(

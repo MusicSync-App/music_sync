@@ -82,6 +82,19 @@ TextStyle cultureText(CostumeButtonTheme? costume, [TextStyle base = const TextS
   );
 }
 
+/// Un titlu pe un rând care se micșorează cât să încapă, în loc să fie tăiat:
+/// unele litere sunt late, iar textul telefonului poate fi mărit din setări.
+class FitTitle extends StatelessWidget {
+  final String text;
+  final TextStyle? style;
+  final Alignment alignment;
+  const FitTitle(this.text, {super.key, this.style, this.alignment = Alignment.centerLeft});
+
+  @override
+  Widget build(BuildContext context) =>
+      FittedBox(fit: BoxFit.scaleDown, alignment: alignment, child: Text(text, maxLines: 1, style: style));
+}
+
 /// Costumul temei curente, la îndemâna oricărui widget, inclusiv în dialoguri,
 /// foi și ecrane deschise peste cel principal.
 class CultureStyle extends ThemeExtension<CultureStyle> {

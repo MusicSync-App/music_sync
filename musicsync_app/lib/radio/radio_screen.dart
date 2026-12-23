@@ -1270,7 +1270,7 @@ class _RadioScreenState extends State<RadioScreen> with SingleTickerProviderStat
   Widget build(BuildContext context) {
     return Scaffold(
         appBar: AppBar(
-          title: const Text('Radio & Shazam'),
+          title: const FitTitle('Radio & Shazam'),
           actions: [
             IconButton(
               icon: _loadingStations
@@ -1306,10 +1306,10 @@ class _RadioScreenState extends State<RadioScreen> with SingleTickerProviderStat
           bottom: TabBar(
             controller: _tabs,
             tabs: const [
-              Tab(icon: Icon(Icons.map), text: 'Hartă'),
-              Tab(icon: Icon(Icons.list), text: 'Posturi'),
-              Tab(icon: Icon(Icons.favorite), text: 'Favorite'),
-              Tab(icon: Icon(Icons.graphic_eq), text: 'Shazam'),
+              Tab(icon: Icon(Icons.map), child: FitTitle('Hartă', alignment: Alignment.center)),
+              Tab(icon: Icon(Icons.list), child: FitTitle('Posturi', alignment: Alignment.center)),
+              Tab(icon: Icon(Icons.favorite), child: FitTitle('Favorite', alignment: Alignment.center)),
+              Tab(icon: Icon(Icons.graphic_eq), child: FitTitle('Shazam', alignment: Alignment.center)),
             ],
           ),
         ),
@@ -1445,7 +1445,9 @@ class _RadioScreenState extends State<RadioScreen> with SingleTickerProviderStat
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 11,
-                      color: locationBlocked || _isOffline ? Colors.orange : theme.colorScheme.onSurfaceVariant,
+                      color: locationBlocked || _isOffline
+                          ? readableOn(Colors.orange, Color.alphaBlend(Colors.orange.withValues(alpha: 0.18), theme.colorScheme.surface))
+                          : theme.colorScheme.onSurfaceVariant,
                       fontWeight: locationBlocked ? FontWeight.bold : FontWeight.normal,
                     ),
                   ),
@@ -1586,7 +1588,7 @@ class _RadioScreenState extends State<RadioScreen> with SingleTickerProviderStat
                     }
                   },
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    padding: EdgeInsets.symmetric(horizontal: costume == null ? 10 : 18, vertical: costume == null ? 6 : 10),
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(14),
                       border: costume != null
@@ -1596,7 +1598,7 @@ class _RadioScreenState extends State<RadioScreen> with SingleTickerProviderStat
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.radio, size: 18, color: theme.colorScheme.primary),
+                        Icon(Icons.radio, size: 18, color: theme.colorScheme.secondary),
                         const SizedBox(width: 8),
                         Flexible(
                           child: Column(
@@ -1606,7 +1608,7 @@ class _RadioScreenState extends State<RadioScreen> with SingleTickerProviderStat
                               Text(
                                 'Ultimul radio',
                                 style: theme.textTheme.labelSmall?.copyWith(
-                                  color: theme.colorScheme.primary,
+                                  color: theme.colorScheme.secondary,
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),

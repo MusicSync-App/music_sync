@@ -9,6 +9,7 @@ import '../themes/user_themes.dart' show parseKeywordInput;
 import 'google_token_provider.dart' show RemoteServices;
 import 'remote_models.dart';
 import 'server_api.dart';
+import '../themes/culture_style.dart';
 import 'shared_themes.dart';
 
 /// "Moderare" (doar pentru admini): trimiterile în așteptare și temele comune.
@@ -21,7 +22,7 @@ class ModerationScreen extends StatelessWidget {
       length: 2,
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('Moderare'),
+          title: const FitTitle('Moderare'),
           bottom: const TabBar(tabs: [Tab(text: 'În așteptare'), Tab(text: 'Teme comune')]),
         ),
         body: const TabBarView(children: [_PendingTab(), _SharedThemesTab()]),

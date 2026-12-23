@@ -201,6 +201,7 @@ class ThemeProvider extends ChangeNotifier {
               unselectedLabelColor: _currentTheme.textColor,
               dividerColor: Colors.transparent,
               indicatorSize: TabBarIndicatorSize.tab,
+              labelPadding: const EdgeInsets.symmetric(horizontal: 9),
               indicator: ShapeDecoration(
                 color: costume.background,
                 shape: TraditionalButtonBorder(theme: costume, borderRadius: 13),

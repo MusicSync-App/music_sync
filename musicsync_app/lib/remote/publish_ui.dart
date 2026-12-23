@@ -11,6 +11,7 @@ import 'remote_models.dart';
 import 'server_api.dart';
 import 'shared_themes.dart';
 import 'shared_themes_logic.dart';
+import '../themes/culture_style.dart';
 import 'submission_payload.dart';
 
 /// Pregătește pozele pentru trimitere (micșorare într-un isolate).
@@ -228,7 +229,7 @@ class _MySubmissionsScreenState extends State<MySubmissionsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Trimiterile mele'),
+        title: const FitTitle('Trimiterile mele'),
         actions: [IconButton(icon: const Icon(Icons.refresh), tooltip: 'Reîncarcă', onPressed: _reload)],
       ),
       body: FutureBuilder<List<Submission>>(
