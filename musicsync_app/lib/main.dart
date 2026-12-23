@@ -21,6 +21,8 @@ import 'dart:math';
 // Importurile tale de teme și widget-uri
 import 'themes/theme_provider.dart';
 import 'themes/costume_button_theme.dart';
+import 'themes/costume_notification.dart';
+import 'themes/culture_style.dart';
 import 'themes/app_themes.dart';
 import 'widgets/dynamic_player.dart';
 import 'download_service.dart';
@@ -37,6 +39,7 @@ import 'radio/disk_cache.dart';
 import 'radio/radio_screen.dart';
 import 'radio/radio_station.dart';
 import 'radio/radio_favorites.dart';
+import 'radio/song_recognizer.dart' show radioSongLabel;
 import 'remote/app_updater.dart';
 import 'remote/google_token_provider.dart' show RemoteServices;
 import 'remote/moderation_screen.dart';
@@ -263,8 +266,13 @@ class GlobalAudioState extends ChangeNotifier {
       // suprascrie pe ale celui curent.
       final tag = audioPlayer.sequenceState?.currentSource?.tag;
       if (tag is! MediaItem || tag.id != 'radio:${radio.uuid}') return;
-      final title = icy?.info?.title?.trim();
-      radioNowPlaying = (title == null || title.isEmpty) ? null : title;
+      // null: postul a fost oprit sau se reconectează, nu „fără melodie”
+      if (icy?.info == null || audioPlayer.processingState == ProcessingState.idle) return;
+      final title = icy!.info!.title?.trim();
+      final now = (title == null || title.isEmpty) ? null : title;
+      if (now == radioNowPlaying) return;
+      radioNowPlaying = now;
+      _describeRadio(radio, tag);
       notifyListeners();
     });
 
@@ -315,6 +323,31 @@ class GlobalAudioState extends ChangeNotifier {
         notifyListeners();
       }
     });
+  }
+
+  /// Notificarea (și ecranul blocat, căștile, mașina): melodia transmisă de
+  /// post sus și postul sub ea; fără melodie, doar postul.
+  MediaItem _radioItem(RadioStation station, Uri? artUri) {
+    final song = radioSongLabel(radioNowPlaying, stationName: station.name);
+    final detail = station.fmFrequency ?? (station.country.isNotEmpty ? station.country : 'Radio');
+    return MediaItem(
+      id: 'radio:${station.uuid}',
+      title: song ?? station.name,
+      artist: song == null ? detail : '📻 ${station.name}',
+      album: station.country,
+      artUri: artUri,
+    );
+  }
+
+  /// Melodia se schimbă fără ca stream-ul să se schimbe: just_audio_background
+  /// arăta în notificare doar descrierea dată la pornire (numele postului).
+  void _describeRadio(RadioStation station, MediaItem playing) {
+    if (!Platform.isAndroid && !Platform.isIOS) return;
+    try {
+      JustAudioBackground.updateMediaItem(_radioItem(station, playing.artUri));
+    } catch (e) {
+      debugPrint('[Radio] notificare: $e');
+    }
   }
 
   Uri? _artUriCache;
@@ -386,19 +419,15 @@ class GlobalAudioState extends ChangeNotifier {
   Future<void> _startRadio(RadioStation station, int generation) async {
     await audioPlayer.setLoopMode(LoopMode.off);
     final logo = Uri.tryParse(station.favicon);
-    final artUri = (logo != null && logo.scheme.startsWith('http')) ? logo : await _resolveArtUri();
+    final hasLogo = logo != null && logo.scheme.startsWith('http');
+    // fără siglă: notificarea în costum își desenează radioul ei, cardul sistemului primește poza aplicației
+    final artUri = hasLogo ? logo : (Platform.isAndroid && CostumeNotification.enabled.value ? null : await _resolveArtUri());
     if (generation != _radioGeneration) return; // între timp s-a ales alt post
 
     await audioPlayer.setAudioSource(
       AudioSource.uri(
         Uri.parse(station.streamUrl),
-        tag: MediaItem(
-          id: 'radio:${station.uuid}',
-          title: station.name,
-          artist: station.fmFrequency ?? 'Radio',
-          album: station.country,
-          artUri: artUri,
-        ),
+        tag: _radioItem(station, artUri),
       ),
     );
     if (generation != _radioGeneration) return;
@@ -711,6 +740,7 @@ void main() async {
   await DownloadNotificationManager.init();
   await DiskCache.init();
   JobForegroundService.init();
+  await CostumeNotification.init();
   await ThemePhotos.instance.init();
   await UserThemes.instance.load(); // țările adăugate din "Alege tema"
   await SharedThemes.instance.init(); // temele comune salvate local (offline)
@@ -897,6 +927,9 @@ class _MainHubScreenState extends State<MainHubScreen> with WidgetsBindingObserv
         final themeProvider = Provider.of<ThemeProvider>(ctx, listen: false);
 
         final builtInThemes = [
+          ('romania', 'România', '🇷🇴', const Color(0xFFC9382F), const Color(0xFF14160F)),
+          ('serbia', 'Srbija', '🇷🇸', const Color(0xFFB3202A), const Color(0xFF15130F)),
+          ('georgia', 'Georgia', '🇬🇪', const Color(0xFFA3222C), const Color(0xFF130F12)),
           ('grecia', 'Grecia', '🇬🇷', const Color(0xFF1A5FA8), const Color(0xFFF4EED8)),
           ('armenia', 'Armenia', '🇦🇲', const Color(0xFFC8241A), const Color(0xFF1A100A)),
           ('iran', 'Iran', '🇮🇷', const Color(0xFFD4890A), const Color(0xFF1A0F00)),
@@ -912,11 +945,9 @@ class _MainHubScreenState extends State<MainHubScreen> with WidgetsBindingObserv
           minChildSize: 0.4,
           maxChildSize: 0.95,
           builder: (_, controller) {
-            return Container(
-              decoration: const BoxDecoration(
-                color: Color(0xFF0A0A0A),
-                borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-              ),
+            return Material(
+              color: const Color(0xFF0A0A0A),
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
               child: Column(
                 children: [
                   const SizedBox(height: 8),
@@ -925,8 +956,8 @@ class _MainHubScreenState extends State<MainHubScreen> with WidgetsBindingObserv
                   Row(
                     children: [
                       const SizedBox(width: 48),
-                      const Expanded(
-                        child: Text('Alege Tema', textAlign: TextAlign.center, style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+                      Expanded(
+                        child: Text('Alege Tema', textAlign: TextAlign.center, style: cultureText(CultureStyle.of(ctx), const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold))),
                       ),
                       IconButton(
                         icon: const Icon(Icons.add_location_alt),
@@ -938,6 +969,7 @@ class _MainHubScreenState extends State<MainHubScreen> with WidgetsBindingObserv
                   Align(
                     alignment: Alignment.centerRight,
                     child: TextButton.icon(
+                      style: TextButton.styleFrom(foregroundColor: Colors.white), // foaia e mereu închisă la culoare
                       icon: const Icon(Icons.outbox, size: 18),
                       label: const Text('Trimiterile mele'),
                       onPressed: () => Navigator.push(ctx, MaterialPageRoute(builder: (_) => const MySubmissionsScreen())),
@@ -955,6 +987,20 @@ class _MainHubScreenState extends State<MainHubScreen> with WidgetsBindingObserv
                       ),
                     ),
                   ),
+                  if (Platform.isAndroid)
+                    ValueListenableBuilder<bool>(
+                      valueListenable: CostumeNotification.enabled,
+                      builder: (context, on, _) => SwitchListTile(
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 20),
+                        value: on,
+                        onChanged: CostumeNotification.setEnabled,
+                        title: const Text('Notificare în costum', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                        subtitle: const Text(
+                          'Playerul din bara de notificări cu butoanele și litera țării. Oprit: playerul Android obișnuit.',
+                          style: TextStyle(color: Colors.white60, fontSize: 12),
+                        ),
+                      ),
+                    ),
                   const SizedBox(height: 8),
                   Expanded(
                     child: AnimatedBuilder(
@@ -962,7 +1008,8 @@ class _MainHubScreenState extends State<MainHubScreen> with WidgetsBindingObserv
                       builder: (context, _) {
                       // Temele incluse + țările adăugate de utilizator.
                       final themes = [
-                        ...builtInThemes,
+                        // (o țară adăugată de utilizator ține locul celei incluse)
+                        ...builtInThemes.where((t) => themeOwner(t.$1) == t.$1),
                         for (final spec in UserThemes.instance.specs)
                           if (appThemes[spec.id] != null)
                             (spec.id, spec.name, spec.emoji, spec.accentColor, appThemes[spec.id]!.scaffoldBackground),
@@ -982,6 +1029,7 @@ class _MainHubScreenState extends State<MainHubScreen> with WidgetsBindingObserv
                             padding: const EdgeInsets.only(bottom: 16),
                             child: OutlinedButton.icon(
                               style: OutlinedButton.styleFrom(
+                                foregroundColor: Colors.white,
                                 padding: const EdgeInsets.symmetric(vertical: 16),
                               ),
                               icon: const Icon(Icons.add_location_alt),
@@ -999,6 +1047,7 @@ class _MainHubScreenState extends State<MainHubScreen> with WidgetsBindingObserv
 
                         final isSelected = Provider.of<ThemeProvider>(context).currentTheme.id == id;
                         
+                        final rowCostume = CostumeThemeStore.instance.forTheme(id, themeName: name);
                         return GestureDetector(
                           onTap: () { 
                             themeProvider.switchTheme(id); 
@@ -1006,10 +1055,13 @@ class _MainHubScreenState extends State<MainHubScreen> with WidgetsBindingObserv
                           },
                           child: Container(
                             margin: const EdgeInsets.only(bottom: 12),
-                            height: 120,
+                            height: 144,
+                            foregroundDecoration: rowCostume == null
+                                ? null
+                                : ShapeDecoration(shape: TraditionalButtonBorder(theme: rowCostume, borderRadius: 18, subtle: !isSelected)),
                             decoration: BoxDecoration(
                               borderRadius: BorderRadius.circular(18),
-                              border: Border.all(color: isSelected ? accent : Colors.white12, width: isSelected ? 2.5 : 1),
+                              border: rowCostume != null ? null : Border.all(color: isSelected ? accent : Colors.white12, width: isSelected ? 2.5 : 1),
                               boxShadow: isSelected ? [BoxShadow(color: accent.withOpacity(0.5), blurRadius: 16, spreadRadius: 2)] : [],
                             ),
                             child: ClipRRect(
@@ -1030,10 +1082,10 @@ class _MainHubScreenState extends State<MainHubScreen> with WidgetsBindingObserv
                                   ),
                                   Container(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.centerLeft, end: Alignment.centerRight, colors: [bg.withOpacity(0.92), bg.withOpacity(0.55), Colors.transparent]))),
                                   Padding(
-                                    padding: const EdgeInsets.all(16),
+                                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                                     child: Row(
                                       children: [
-                                        Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
+                                        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
                                           Row(mainAxisSize: MainAxisSize.min, children: [
                                             Text(emoji, style: const TextStyle(fontSize: 28)),
                                             if (isCommunity)
@@ -1045,10 +1097,10 @@ class _MainHubScreenState extends State<MainHubScreen> with WidgetsBindingObserv
                                               ),
                                           ]),
                                           const SizedBox(height: 4),
-                                          Text(name, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold, shadows: [Shadow(color: Colors.black, blurRadius: 8)])),
+                                          Text(name, style: cultureText(rowCostume, const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold, shadows: [Shadow(color: Colors.black, blurRadius: 8)]))),
                                           Builder(builder: (_) {
                                             final costume = CostumeThemeStore.instance.forTheme(id, themeName: name);
-                                            if (costume == null) return const SizedBox.shrink();
+                                            if (costume == null || costume.costumeId.isEmpty) return const SizedBox.shrink();
                                             return Container(
                                               constraints: const BoxConstraints(maxWidth: 230),
                                               margin: const EdgeInsets.only(top: 4),
@@ -1074,9 +1126,9 @@ class _MainHubScreenState extends State<MainHubScreen> with WidgetsBindingObserv
                                               ),
                                             );
                                           }),
-                                        ]),
-                                        const Spacer(),
-                                        if (isSelected) Container(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6), decoration: BoxDecoration(color: accent, borderRadius: BorderRadius.circular(20)), child: const Text('Activ', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold))),
+                                        ])),
+                                        const SizedBox(width: 8),
+                                        if (isSelected) Container(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6), decoration: rowCostume == null ? BoxDecoration(color: accent, borderRadius: BorderRadius.circular(20)) : ShapeDecoration(color: rowCostume.background, shape: TraditionalButtonBorder(theme: rowCostume, borderRadius: 11, compact: true)), child: Text('Activ', style: cultureText(rowCostume, TextStyle(color: rowCostume?.foreground ?? Colors.white, fontSize: 13, fontWeight: FontWeight.bold)))),
                                         const SizedBox(width: 8),
                                         Builder(builder: (_) {
                                           final c = CostumeThemeStore.instance.forTheme(id, themeName: name);
@@ -1276,7 +1328,7 @@ class _MainHubScreenState extends State<MainHubScreen> with WidgetsBindingObserv
                         ),
                       ),
                     ],
-                    if (themeProvider.currentCostumeTheme != null) ...[
+                    if (themeProvider.currentCostumeTheme?.costumeId.isNotEmpty ?? false) ...[
                       const SizedBox(height: 16),
                       AnimatedBuilder(
                         animation: CostumeThemeStore.instance,
@@ -1442,7 +1494,7 @@ class _HubCard extends StatelessWidget {
                         title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: offline ? Colors.grey : null),
+                        style: cultureText(costume, TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: offline ? Colors.grey : null)),
                       ),
                       const SizedBox(height: 3),
                       Text(
@@ -1563,7 +1615,7 @@ class PersistentBottomMiniPlayer extends StatelessWidget {
                                 titleText,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                                style: cultureText(costume, const TextStyle(fontWeight: FontWeight.bold, fontSize: 14.5)),
                               ),
                               Text(
                                 subtitleText,
@@ -2347,10 +2399,9 @@ class _PlaylistPlayerScreenState extends State<PlaylistPlayerScreen> {
                                           audioState.currentSongTitle.isNotEmpty ? audioState.currentSongTitle : 'Selectează o melodie',
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(
-                                            color: moodColors.textColor,
-                                            fontSize: 16,
-                                            fontWeight: FontWeight.bold,
+                                          style: cultureText(
+                                            themeProvider.currentCostumeTheme,
+                                            TextStyle(color: moodColors.textColor, fontSize: 17, fontWeight: FontWeight.bold),
                                           ),
                                         ),
                                         const SizedBox(height: 2),
@@ -2382,7 +2433,7 @@ class _PlaylistPlayerScreenState extends State<PlaylistPlayerScreen> {
                                               foregroundColor: costume.foreground,
                                               minimumSize: const Size(48, 48),
                                               shape: TraditionalButtonBorder(theme: costume, borderRadius: 16, compact: true),
-                                            ),
+                                            ).copyWith(iconColor: WidgetStatePropertyAll(costume.foreground)),
                                       icon: Icon(audioState.isPlaying ? Icons.pause : Icons.play_arrow, size: 28),
                                       onPressed: () => audioState.togglePlayPause(),
                                     );
@@ -2403,7 +2454,9 @@ class _PlaylistPlayerScreenState extends State<PlaylistPlayerScreen> {
                                     child: SliderTheme(
                                       data: SliderTheme.of(context).copyWith(
                                         trackHeight: 3,
-                                        thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
+                                        thumbShape: themeProvider.currentCostumeTheme == null
+                                            ? const RoundSliderThumbShape(enabledThumbRadius: 6)
+                                            : CostumeSliderThumb(themeProvider.currentCostumeTheme!, radius: 8),
                                         overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
                                       ),
                                       child: Slider(

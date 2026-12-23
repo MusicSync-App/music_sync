@@ -96,6 +96,30 @@ class RecognizedSong {
   return (artist: artist, title: title);
 }
 
+/// Melodia transmisă de post, gata de afișat lângă numele lui (notificare,
+/// ecran blocat, mașină): "Artist – Titlu", titlul simplu, sau null când
+/// postul își transmite doar numele, reclame etc.
+String? radioSongLabel(String? raw, {String? stationName}) {
+  var t = (raw ?? '').trim();
+  const entities = {'&amp;': '&', '&#39;': "'", '&apos;': "'", '&quot;': '"', '&lt;': '<', '&gt;': '>'};
+  entities.forEach((k, v) => t = t.replaceAll(k, v));
+  final edges = RegExp(r'^[\s\-–|:~*]+|[\s\-–|~*]+$');
+  t = t.replaceAll(RegExp(r'\s+'), ' ').replaceAll(edges, '');
+  // "Kiss FM - Artist - Titlu": numele postului se scrie oricum dedesubt
+  final name = stationName?.trim().toLowerCase() ?? '';
+  if (name.length > 2 && t.toLowerCase().startsWith(name)) {
+    t = t.substring(name.length).replaceAll(edges, '');
+  }
+  if (t.length < 3 || RegExp(r'^(https?://|www\.)', caseSensitive: false).hasMatch(t)) return null;
+  final song = parseIcyTitle(t);
+  if (song != null) return '${song.artist} – ${song.title}';
+  // fără " - ": un titlu, dacă nu e reclamă / jingle / numele postului
+  if (parseIcyTitle('$t - x') == null) return null;
+  final lower = t.toLowerCase();
+  if (name.isNotEmpty && (name.contains(lower) || lower.contains(name))) return null;
+  return t;
+}
+
 /// Poziția secvenței "\r\n\r\n" care încheie antetele unui răspuns HTTP/ICY
 /// sau -1 dacă antetele nu au sosit încă complet.
 int parseRawHeaderEnd(List<int> bytes) {

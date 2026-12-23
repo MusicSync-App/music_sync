@@ -2,7 +2,7 @@ name: musicsync_app
 description: "A new Flutter project."
 publish_to: 'none'
 
-version: 1.0.2+4
+version: 1.0.3+5
 environment:
   sdk: ^3.0.0
 
@@ -43,6 +43,14 @@ dependencies:
   image: ^4.5.4                 # micșorare poze înainte de trimitere
   http_parser: ^4.1.2
 
+# Copii locale cu două adăugiri (căutați „MusicSync:”): notificarea desenată de aplicație și schimbarea
+# melodiei unui post de radio fără a reporni stream-ul.
+dependency_overrides:
+  audio_service:
+    path: third_party/audio_service
+  just_audio_background:
+    path: third_party/just_audio_background
+
 dev_dependencies:
   flutter_launcher_icons: ^0.13.1
   flutter_test:
@@ -66,9 +74,48 @@ flutter:
     - assets/images/iran/
     - assets/images/kurdistan/
     - assets/images/turkey/
+    - assets/images/romania/
+    - assets/images/serbia/
+    - assets/images/georgia/
+    - assets/images/CREDITS.md
     - assets/geo/countries.json
     - assets/geo/places.json
     - assets/radio/stations_bundle.json.gz
+  # litera fiecărei culturi (tools/culture_fonts/build_fonts.py)
+  fonts:
+    - family: CultureRomania
+      fonts:
+        - asset: assets/fonts/Culture-romania.ttf
+    - family: CultureSerbia
+      fonts:
+        - asset: assets/fonts/Culture-serbia.ttf
+    - family: CultureBosnia
+      fonts:
+        - asset: assets/fonts/Culture-bosnia.ttf
+    - family: CultureGreece
+      fonts:
+        - asset: assets/fonts/Culture-greece.ttf
+    - family: CultureGeorgia
+      fonts:
+        - asset: assets/fonts/Culture-georgia.ttf
+    - family: CultureArmenia
+      fonts:
+        - asset: assets/fonts/Culture-armenia.ttf
+    - family: CultureTurkey
+      fonts:
+        - asset: assets/fonts/Culture-turkey.ttf
+    - family: CultureAzerbaijan
+      fonts:
+        - asset: assets/fonts/Culture-azerbaijan.ttf
+    - family: CultureIran
+      fonts:
+        - asset: assets/fonts/Culture-iran.ttf
+    - family: CultureKurdistan
+      fonts:
+        - asset: assets/fonts/Culture-kurdistan.ttf
+    - family: CultureCentralAsia
+      fonts:
+        - asset: assets/fonts/Culture-central_asia.ttf
 
 msix_config:
   display_name: MusicSync

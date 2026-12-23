@@ -17,6 +17,9 @@ const List<String> kBuiltinThemeIds = [
   'kurdistan',
   'bosnia',
   'central asia',
+  'romania',
+  'serbia',
+  'georgia',
 ];
 
 /// Toleranță: numele folderelor de poze / variante englezești duc la aceeași temă.

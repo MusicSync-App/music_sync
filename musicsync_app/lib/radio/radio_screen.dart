@@ -16,6 +16,8 @@ import 'package:url_launcher/url_launcher.dart';
 import '../main.dart' show GlobalAudioState, PersistentBottomMiniPlayer;
 import 'disk_cache.dart';
 import 'geo.dart';
+import '../themes/costume_button_theme.dart';
+import '../themes/culture_style.dart';
 import 'location_prompt_policy.dart';
 import 'place_locator.dart';
 import 'radio_favorites.dart';
@@ -1483,6 +1485,7 @@ class _RadioScreenState extends State<RadioScreen> with SingleTickerProviderStat
     final theme = Theme.of(context);
     final audio = Provider.of<GlobalAudioState>(context);
     final playingUuid = audio.currentRadio?.uuid;
+    final costume = CultureStyle.of(context);
     final lastRadioUuid = _lastPlayedRadio?.station.uuid;
     final preferredRadio = _preferredRadioCenter();
 
@@ -1559,8 +1562,9 @@ class _RadioScreenState extends State<RadioScreen> with SingleTickerProviderStat
               alignment: Alignment.bottomLeft,
               child: Material(
                 elevation: 4,
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: costume == null ? BorderRadius.circular(14) : null,
                 color: theme.colorScheme.surface.withValues(alpha: 0.94),
+                shape: costume == null ? null : TraditionalButtonBorder(theme: costume, borderRadius: 14),
                 child: InkWell(
                   borderRadius: BorderRadius.circular(14),
                   onTap: () {
@@ -1585,10 +1589,9 @@ class _RadioScreenState extends State<RadioScreen> with SingleTickerProviderStat
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
-                        color: theme.colorScheme.primary.withValues(alpha: 0.65),
-                        width: 1.5,
-                      ),
+                      border: costume != null
+                          ? null
+                          : Border.all(color: theme.colorScheme.primary.withValues(alpha: 0.65), width: 1.5),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -1611,7 +1614,7 @@ class _RadioScreenState extends State<RadioScreen> with SingleTickerProviderStat
                                 _lastPlayedRadio!.station.name,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
+                                style: cultureText(costume, const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
                               ),
                             ],
                           ),
@@ -1622,7 +1625,7 @@ class _RadioScreenState extends State<RadioScreen> with SingleTickerProviderStat
                           padding: EdgeInsets.zero,
                           constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
                           tooltip: 'Pornește ${_lastPlayedRadio!.station.name}',
-                          icon: Icon(Icons.play_circle_fill, color: theme.colorScheme.primary, size: 26),
+                          icon: const Icon(Icons.play_arrow, size: 22),
                           onPressed: () {
                             final last = _lastPlayedRadio;
                             if (last == null) return;
@@ -1707,8 +1710,18 @@ class _RadioScreenState extends State<RadioScreen> with SingleTickerProviderStat
   }
 
   Marker _clusterMarker(StationCluster cluster, String? playingUuid, String? lastRadioUuid, ThemeData theme) {
-    final primary = theme.colorScheme.primary;
-    final accent = theme.colorScheme.secondary;
+    // punctele de pe hartă sunt și ele butoane: în culorile și cu ornamentul costumului
+    final costume = theme.extension<CultureStyle>()?.costume;
+    final primary = costume?.iconFill ?? theme.colorScheme.primary;
+    final onPrimary = costume?.iconForeground ?? Colors.white;
+    final accent = costume?.border ?? theme.colorScheme.secondary;
+    Decoration dot(Color fill, double size, {required Color ring, required double width, required List<BoxShadow> shadows}) => costume == null
+        ? BoxDecoration(color: fill, shape: BoxShape.circle, border: Border.all(color: ring, width: width), boxShadow: shadows)
+        : ShapeDecoration(
+            color: fill,
+            shape: TraditionalButtonBorder(theme: costume, borderRadius: size / 2.6, compact: true, overrideBorderColor: ring),
+            shadows: shadows,
+          );
     final hasPlaying = playingUuid != null && cluster.stations.any((s) => s.uuid == playingUuid);
     final hasLastPlayed = !hasPlaying &&
         lastRadioUuid != null &&
@@ -1723,14 +1736,12 @@ class _RadioScreenState extends State<RadioScreen> with SingleTickerProviderStat
         child: GestureDetector(
           onTap: () => _showStationSheet(s),
           child: Container(
-            decoration: BoxDecoration(
-              color: hasPlaying ? primary : (hasLastPlayed ? accent : Colors.white),
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: hasLastPlayed ? Colors.white : primary,
-                width: hasLastPlayed ? 2.5 : 2,
-              ),
-              boxShadow: [
+            decoration: dot(
+              hasPlaying ? primary : (hasLastPlayed ? accent : Colors.white),
+              36,
+              ring: hasLastPlayed ? Colors.white : (hasPlaying ? accent : primary),
+              width: hasLastPlayed ? 2.5 : 2,
+              shadows: [
                 BoxShadow(
                   color: hasLastPlayed ? accent.withValues(alpha: 0.85) : Colors.black38,
                   blurRadius: hasLastPlayed ? 9 : 4,
@@ -1740,7 +1751,7 @@ class _RadioScreenState extends State<RadioScreen> with SingleTickerProviderStat
             child: Icon(
               Icons.radio,
               size: 18,
-              color: (hasPlaying || hasLastPlayed) ? Colors.white : primary,
+              color: hasPlaying ? onPrimary : (hasLastPlayed ? (accent.computeLuminance() > 0.45 ? Colors.black87 : Colors.white) : primary),
             ),
           ),
         ),
@@ -1758,14 +1769,12 @@ class _RadioScreenState extends State<RadioScreen> with SingleTickerProviderStat
       child: GestureDetector(
         onTap: () => _showClusterSheet(cluster),
         child: Container(
-          decoration: BoxDecoration(
-            color: primary.withValues(alpha: 0.88),
-            shape: BoxShape.circle,
-            border: Border.all(
-              color: hasPlaying ? Colors.white : (hasLastPlayed ? accent : Colors.white70),
-              width: highlighted ? 3 : 1.5,
-            ),
-            boxShadow: [
+          decoration: dot(
+            primary.withValues(alpha: 0.92),
+            size,
+            ring: hasPlaying ? Colors.white : (costume != null || hasLastPlayed ? accent : Colors.white70),
+            width: highlighted ? 3 : 1.5,
+            shadows: [
               BoxShadow(
                 color: hasPlaying ? primary : (hasLastPlayed ? accent : Colors.black38),
                 blurRadius: highlighted ? 12 : 4,
@@ -1775,7 +1784,7 @@ class _RadioScreenState extends State<RadioScreen> with SingleTickerProviderStat
           child: Center(
             child: Text(
               count > 999 ? '999+' : '$count',
-              style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: size * 0.32),
+              style: cultureText(costume, TextStyle(color: onPrimary, fontWeight: FontWeight.bold, fontSize: size * 0.34)),
             ),
           ),
         ),

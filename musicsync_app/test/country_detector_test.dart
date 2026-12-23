@@ -65,7 +65,12 @@ void main() {
   test('themeForCountryCode', () {
     expect(themeForCountryCode('TR'), 'turcia');
     expect(themeForCountryCode('gr'), 'grecia');
-    expect(themeForCountryCode('RO'), 'grecia');
+    expect(themeForCountryCode('RO'), 'romania');
+    expect(themeForCountryCode('GE'), 'georgia');
+    expect(themeForCountryCode('RS'), 'serbia');
+    expect(detectThemeForPlaylist(title: 'Muzică populară', songNames: []), 'romania');
+    expect(detectThemeForPlaylist(title: 'x', songNames: ['Maria Tănase - Ciuleandra.m4a']), 'romania');
+    expect(detectThemeForPlaylist(title: 'x', songNames: ['ბასიანი - სულიკო.m4a']), 'georgia');
     expect(themeForCountryCode(null), 'grecia');
   });
 }

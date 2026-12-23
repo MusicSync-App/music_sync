@@ -41,6 +41,105 @@ class CountryTheme {
 final Map<String, CountryTheme> appThemes = {
 
   // ─────────────────────────────────────────────────────────────────────────
+  // ROMANIA, SERBIA, GEORGIA — the other countries of the portal's costumes
+  // ─────────────────────────────────────────────────────────────────────────
+  'romania': CountryTheme(
+    id: 'romania',
+    name: 'România',
+    scaffoldBackground: const Color(0xFF14160F),
+    photoFolder: 'romania',
+    textColor: const Color(0xFFF2ECDF),
+    accentColor: const Color(0xFFC9382F),
+    cardBackground: const Color(0xFF24261B),
+    playerMoods: {
+      SongMood.chill: PlayerColors(
+        gradientColors: [const Color(0xFF1E3325), const Color(0xFF3C5E3A)],
+        textColor: const Color(0xFFE3EED8),
+        accentColor: const Color(0xFFC9A13B),
+      ),
+      SongMood.acoustic: PlayerColors(
+        gradientColors: [const Color(0xFF4A2015), const Color(0xFF7A3B22)],
+        textColor: const Color(0xFFF4E6CF),
+        accentColor: const Color(0xFFD9A441),
+      ),
+      SongMood.energetic: PlayerColors(
+        gradientColors: [const Color(0xFF8E1B22), const Color(0xFFC9382F)],
+        textColor: const Color(0xFFFFFBF2),
+        accentColor: const Color(0xFFE8B94A),
+      ),
+      SongMood.melancholic: PlayerColors(
+        gradientColors: [const Color(0xFF1A1F2E), const Color(0xFF37415C)],
+        textColor: const Color(0xFFD9DEEA),
+        accentColor: const Color(0xFF8FA3C8),
+      ),
+    },
+  ),
+
+  'serbia': CountryTheme(
+    id: 'serbia',
+    name: 'Srbija',
+    scaffoldBackground: const Color(0xFF15130F),
+    photoFolder: 'serbia',
+    textColor: const Color(0xFFF3EEE2),
+    accentColor: const Color(0xFFB3202A),
+    cardBackground: const Color(0xFF26211A),
+    playerMoods: {
+      SongMood.chill: PlayerColors(
+        gradientColors: [const Color(0xFF17302C), const Color(0xFF2F5A4E)],
+        textColor: const Color(0xFFDDEBE2),
+        accentColor: const Color(0xFFC9A13B),
+      ),
+      SongMood.acoustic: PlayerColors(
+        gradientColors: [const Color(0xFF46261A), const Color(0xFF6E4228)],
+        textColor: const Color(0xFFF3E4CE),
+        accentColor: const Color(0xFFD49A3A),
+      ),
+      SongMood.energetic: PlayerColors(
+        gradientColors: [const Color(0xFF7A1620), const Color(0xFFB3202A)],
+        textColor: const Color(0xFFFFFFFF),
+        accentColor: const Color(0xFFE8C04A),
+      ),
+      SongMood.melancholic: PlayerColors(
+        gradientColors: [const Color(0xFF1B2236), const Color(0xFF334066)],
+        textColor: const Color(0xFFD8DEEC),
+        accentColor: const Color(0xFF8AA0CC),
+      ),
+    },
+  ),
+
+  'georgia': CountryTheme(
+    id: 'georgia',
+    name: 'Georgia',
+    scaffoldBackground: const Color(0xFF130F12),
+    photoFolder: 'georgia',
+    textColor: const Color(0xFFF1E8DA),
+    accentColor: const Color(0xFFA3222C),
+    cardBackground: const Color(0xFF241B20),
+    playerMoods: {
+      SongMood.chill: PlayerColors(
+        gradientColors: [const Color(0xFF1C2B38), const Color(0xFF3A566B)],
+        textColor: const Color(0xFFDCE8F0),
+        accentColor: const Color(0xFFC8C8CC),
+      ),
+      SongMood.acoustic: PlayerColors(
+        gradientColors: [const Color(0xFF3E1622), const Color(0xFF6A2738)],
+        textColor: const Color(0xFFF2DFD2),
+        accentColor: const Color(0xFFC9A13B),
+      ),
+      SongMood.energetic: PlayerColors(
+        gradientColors: [const Color(0xFF7C1420), const Color(0xFFC22531)],
+        textColor: const Color(0xFFFFFFFF),
+        accentColor: const Color(0xFFE2B84A),
+      ),
+      SongMood.melancholic: PlayerColors(
+        gradientColors: [const Color(0xFF211B2B), const Color(0xFF3E3450)],
+        textColor: const Color(0xFFDDD6E6),
+        accentColor: const Color(0xFF9C8CC0),
+      ),
+    },
+  ),
+
+  // ─────────────────────────────────────────────────────────────────────────
   // ARMENIA — Ararat poppy fields, tufa stone churches, khachkar gold trim
   // ─────────────────────────────────────────────────────────────────────────
   'armenia': CountryTheme(

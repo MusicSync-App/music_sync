@@ -124,7 +124,7 @@ class _DynamicPlayerState extends State<DynamicPlayer> {
                             foregroundColor: costume.foreground,
                             minimumSize: const Size(62, 62),
                             shape: TraditionalButtonBorder(theme: costume, borderRadius: 20, compact: true),
-                          ),
+                          ).copyWith(iconColor: WidgetStatePropertyAll(costume.foreground)),
                     icon: Icon(_isPlaying ? Icons.pause : Icons.play_arrow, size: 34),
                     onPressed: () => setState(() => _isPlaying = !_isPlaying),
                   ),

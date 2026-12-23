@@ -7,7 +7,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../remote/shared_themes.dart';
 import 'app_themes.dart';
 import 'costume_button_theme.dart';
+import 'costume_notification.dart';
 import 'country_detector.dart' show kDefaultThemeId;
+import 'culture_style.dart';
 import 'theme_photos.dart';
 import 'user_themes.dart';
 
@@ -38,6 +40,14 @@ class ThemeProvider extends ChangeNotifier {
     UserThemes.instance.addListener(_onUserThemesChanged);
     SharedThemes.instance.addListener(_onUserThemesChanged); // teme comune sincronizate
     CostumeThemeStore.instance.addListener(_onCostumesChanged); // costume tradi?ionale din Portal
+  }
+
+  /// The player's notification wears the costume of the theme too.
+  @override
+  void notifyListeners() {
+    super.notifyListeners();
+    final costume = currentCostumeTheme;
+    if (costume != null) CostumeNotification.apply(costume);
   }
 
   void _onCostumesChanged() {
@@ -108,8 +118,12 @@ class ThemeProvider extends ChangeNotifier {
     final surface = _currentTheme.cardBackground;
     final onSurface = surface.computeLuminance() > 0.5 ? const Color(0xFF1A1A1A) : Colors.white;
     final costume = currentCostumeTheme;
+    // The lettering of the culture: buttons, titles, tabs, rows. Long texts stay in the plain font.
+    TextStyle lettering(double size, [Color? color]) =>
+        cultureText(costume, TextStyle(fontSize: size, fontWeight: FontWeight.w700, color: color));
 
     return ThemeData(
+      extensions: [CultureStyle(costume)],
       useMaterial3: true,
       scaffoldBackgroundColor: _currentTheme.scaffoldBackground,
       primaryColor: _currentTheme.accentColor,
@@ -130,13 +144,68 @@ class ThemeProvider extends ChangeNotifier {
       appBarTheme: AppBarTheme(
         backgroundColor: _currentTheme.scaffoldBackground,
         foregroundColor: _currentTheme.textColor,
+        titleTextStyle: lettering(21, _currentTheme.textColor),
       ),
       // Pe suprafe?e (carduri, dialoguri, c?mpuri) textul trebuie s?
       // contrasteze cu cardBackground, nu cu fundalul ecranului.
       textTheme: TextTheme(
         bodyLarge: TextStyle(color: onSurface),
         bodyMedium: TextStyle(color: onSurface),
+        headlineSmall: lettering(22, onSurface),
+        titleLarge: lettering(20, onSurface),
+        titleMedium: lettering(16.5, onSurface),
+        titleSmall: lettering(14.5, onSurface),
+        labelLarge: lettering(14.5, onSurface),
+        labelSmall: lettering(11.5, onSurface),
       ),
+      listTileTheme: ListTileThemeData(
+        titleTextStyle: lettering(16, onSurface),
+        iconColor: costume == null ? null : (surface.computeLuminance() > 0.5 ? costume.iconFill : costume.border),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: surface,
+        titleTextStyle: lettering(21, onSurface),
+        shape: costume == null ? null : TraditionalButtonBorder(theme: costume, borderRadius: 20, subtle: true),
+      ),
+      sliderTheme: costume == null
+          ? null
+          : SliderThemeData(
+              activeTrackColor: costume.accent,
+              inactiveTrackColor: costume.border.withValues(alpha: 0.28),
+              overlayColor: costume.accent.withValues(alpha: 0.2),
+              thumbShape: CostumeSliderThumb(costume),
+            ),
+      switchTheme: costume == null
+          ? null
+          : SwitchThemeData(
+              thumbColor: WidgetStateProperty.resolveWith(
+                  (s) => s.contains(WidgetState.selected) ? costume.foreground : costume.border),
+              trackColor: WidgetStateProperty.resolveWith((s) =>
+                  s.contains(WidgetState.selected) ? costume.background : costume.background.withValues(alpha: 0.25)),
+              trackOutlineColor: WidgetStatePropertyAll(costume.border),
+            ),
+      checkboxTheme: costume == null
+          ? null
+          : CheckboxThemeData(
+              fillColor: WidgetStateProperty.resolveWith(
+                  (s) => s.contains(WidgetState.selected) ? costume.background : Colors.transparent),
+              checkColor: WidgetStatePropertyAll(costume.foreground),
+              side: BorderSide(color: costume.border, width: 1.8),
+            ),
+      tabBarTheme: costume == null
+          ? null
+          : TabBarThemeData(
+              labelStyle: lettering(14.5),
+              unselectedLabelStyle: lettering(14.5),
+              labelColor: costume.foreground,
+              unselectedLabelColor: _currentTheme.textColor,
+              dividerColor: Colors.transparent,
+              indicatorSize: TabBarIndicatorSize.tab,
+              indicator: ShapeDecoration(
+                color: costume.background,
+                shape: TraditionalButtonBorder(theme: costume, borderRadius: 13),
+              ),
+            ),
       elevatedButtonTheme: costume == null
           ? null
           : ElevatedButtonThemeData(
@@ -145,7 +214,7 @@ class ThemeProvider extends ChangeNotifier {
                 foregroundColor: costume.foreground,
                 disabledBackgroundColor: costume.background.withValues(alpha: 0.45),
                 disabledForegroundColor: costume.foreground.withValues(alpha: 0.55),
-                textStyle: const TextStyle(fontWeight: FontWeight.w700, letterSpacing: 0.2),
+                textStyle: lettering(15),
                 padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
                 elevation: 3,
                 shape: TraditionalButtonBorder(theme: costume, borderRadius: 13),
@@ -159,7 +228,7 @@ class ThemeProvider extends ChangeNotifier {
                 foregroundColor: costume.foreground,
                 disabledBackgroundColor: costume.background.withValues(alpha: 0.45),
                 disabledForegroundColor: costume.foreground.withValues(alpha: 0.55),
-                textStyle: const TextStyle(fontWeight: FontWeight.w700, letterSpacing: 0.2),
+                textStyle: lettering(15),
                 padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
                 shape: TraditionalButtonBorder(theme: costume, borderRadius: 13),
               ),
@@ -170,7 +239,7 @@ class ThemeProvider extends ChangeNotifier {
               style: OutlinedButton.styleFrom(
                 backgroundColor: costume.background.withValues(alpha: 0.22),
                 foregroundColor: onSurface,
-                textStyle: const TextStyle(fontWeight: FontWeight.w600),
+                textStyle: lettering(14.5),
                 padding: const EdgeInsets.symmetric(horizontal: 19, vertical: 13),
                 side: BorderSide.none,
                 shape: TraditionalButtonBorder(theme: costume, borderRadius: 13, subtle: true),
@@ -182,7 +251,7 @@ class ThemeProvider extends ChangeNotifier {
               style: TextButton.styleFrom(
                 backgroundColor: costume.background.withValues(alpha: 0.16),
                 foregroundColor: onSurface,
-                textStyle: const TextStyle(fontWeight: FontWeight.w600),
+                textStyle: lettering(14.5),
                 padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
                 shape: TraditionalButtonBorder(theme: costume, borderRadius: 11, subtle: true),
               ),
@@ -201,6 +270,11 @@ class ThemeProvider extends ChangeNotifier {
                   compact: true,
                   overrideBorderColor: costume.iconBorder,
                 ),
+              ).copyWith(
+                // a ListTile repaints the foreground of its buttons in its own icon colour (red on red):
+                // the icon's own colour is what counts here
+                iconColor: WidgetStateProperty.resolveWith((s) =>
+                    s.contains(WidgetState.disabled) ? costume.iconForeground.withValues(alpha: 0.45) : costume.iconForeground),
               ),
             ),
       floatingActionButtonTheme: costume == null
@@ -209,18 +283,22 @@ class ThemeProvider extends ChangeNotifier {
               backgroundColor: costume.background,
               foregroundColor: costume.foreground,
               elevation: 4,
+              extendedTextStyle: lettering(15),
               shape: TraditionalButtonBorder(theme: costume, borderRadius: 16, compact: true),
             ),
       popupMenuTheme: costume == null
           ? null
           : PopupMenuThemeData(
               color: surface,
+              labelTextStyle: WidgetStatePropertyAll(lettering(15, onSurface)),
+              iconColor: costume.iconForeground,
               shape: TraditionalButtonBorder(theme: costume, borderRadius: 14, subtle: true),
             ),
       segmentedButtonTheme: costume == null
           ? null
           : SegmentedButtonThemeData(
               style: ButtonStyle(
+                textStyle: WidgetStatePropertyAll(lettering(14)),
                 backgroundColor: WidgetStateProperty.resolveWith((states) {
                   if (states.contains(WidgetState.selected)) return costume.background;
                   return costume.background.withValues(alpha: 0.16);
@@ -238,8 +316,8 @@ class ThemeProvider extends ChangeNotifier {
           : ChipThemeData(
               backgroundColor: costume.background.withValues(alpha: 0.2),
               selectedColor: costume.background,
-              labelStyle: TextStyle(color: onSurface),
-              secondaryLabelStyle: TextStyle(color: costume.foreground, fontWeight: FontWeight.w600),
+              labelStyle: lettering(13, onSurface),
+              secondaryLabelStyle: lettering(13, costume.foreground),
               checkmarkColor: costume.accent,
               side: BorderSide(color: costume.border.withValues(alpha: 0.8), width: 1.3),
               shape: TraditionalButtonBorder(theme: costume, borderRadius: 10, subtle: true),

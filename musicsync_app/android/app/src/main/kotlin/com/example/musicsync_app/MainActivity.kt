@@ -25,6 +25,7 @@ class MainActivity : AudioServiceActivity() {
         private const val DEVICE_CHANNEL = "musicsync/device"
         private const val DECODER_CHANNEL = "musicsync/audio_decoder"
         private const val INSTALLER_CHANNEL = "musicsync/installer"
+        private const val COSTUME_CHANNEL = "musicsync/costume_notification"
 
         // Trebuie să fie identic cu androidNotificationChannelId din main.dart.
         private const val PLAYER_CHANNEL = "com.example.musicsync_app.player"
@@ -90,6 +91,17 @@ class MainActivity : AudioServiceActivity() {
     ) {
         super.configureFlutterEngine(flutterEngine)
         ensurePlayerChannel()
+
+        // Notificarea în costumul țării (CostumeNotification.kt): instalată înainte de prima redare.
+        CostumeNotification.install(this)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, COSTUME_CHANNEL).setMethodCallHandler { call, result ->
+            if (call.method == "reload") {
+                CostumeNotification.reload(this)
+                result.success(null)
+            } else {
+                result.notImplemented()
+            }
+        }
 
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,

@@ -206,7 +206,7 @@ void main() {
     });
 
     test('country code', () {
-      expect(themeForCountryCode('RS'), 'bosnia');
+      expect(themeForCountryCode('RS'), 'serbia');
       registerSharedTheme('c_rs', countryCode: 'RS');
       expect(themeForCountryCode('RS'), 'c_rs');
       registerCustomTheme('user_rs', countryCode: 'RS');

@@ -63,7 +63,7 @@ void main() {
       expect(appThemes.containsKey('user_ro'), isFalse);
       await UserThemes.instance.load();
       expect(UserThemes.instance.specs, isEmpty);
-      expect(detectThemeForPlaylist(title: 'Manele 2024', songNames: []), kDefaultThemeId);
+      expect(detectThemeForPlaylist(title: 'Manele 2024', songNames: []), 'romania');
     });
 
     test('built-in themes are untouched; Greece stays the default', () async {
@@ -107,12 +107,12 @@ void main() {
     });
 
     test('custom country code overrides the built-in mapping', () {
-      expect(themeForCountryCode('RS'), 'bosnia');
+      expect(themeForCountryCode('RS'), 'serbia');
       registerCustomTheme('user_rs', countryCode: 'rs');
       expect(themeForCountryCode('RS'), 'user_rs');
-      expect(themeForCountryCode('RO'), 'grecia');
+      expect(themeForCountryCode('RO'), 'romania');
       unregisterCustomTheme('user_rs');
-      expect(themeForCountryCode('RS'), 'bosnia');
+      expect(themeForCountryCode('RS'), 'serbia');
     });
 
     test('built-in detection still works alongside custom rules', () {

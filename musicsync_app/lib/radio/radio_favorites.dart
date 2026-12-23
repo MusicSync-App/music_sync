@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../themes/culture_style.dart';
 import 'radio_station.dart';
 import '../remote/ethnic_sync.dart';
 
@@ -91,7 +92,7 @@ class FavoriteButton extends StatelessWidget {
         return IconButton(
           iconSize: size,
           tooltip: fav ? 'Scoate din favorite' : 'Adaugă la favorite',
-          icon: Icon(fav ? Icons.favorite : Icons.favorite_border, color: fav ? Colors.redAccent : null),
+          icon: Icon(fav ? Icons.favorite : Icons.favorite_border, color: fav && CultureStyle.of(context) == null ? Colors.redAccent : null),
           onPressed: () async {
             final added = await RadioFavorites.instance.toggle(station);
             if (!context.mounted) return;

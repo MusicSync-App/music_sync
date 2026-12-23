@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../remote/ethnic_sync.dart';
+import 'app_themes.dart' show CountryTheme, appThemes;
 
 const String _kCostumeThemesPrefsKey = 'ms_synced_costume_button_themes_v2';
 
@@ -15,6 +16,12 @@ String? normalizePortalCountryId(String? raw) {
   if (raw == null) return null;
   final s = raw.trim().toLowerCase();
   if (s.isEmpty) return null;
+
+  // o țară adăugată de utilizator care are costum în portal ('user_ro' -> romania)
+  const codes = {'ro': 'romania', 'md': 'romania', 'rs': 'serbia', 'ge': 'georgia', 'gr': 'greece', 'am': 'armenia', 'az': 'azerbaijan',
+    'ba': 'bosnia', 'ir': 'iran', 'tr': 'turkey', 'uz': 'central_asia'};
+  final code = RegExp(r'^(?:user|c)_([a-z]{2})$').firstMatch(s);
+  if (code != null) return codes[code.group(1)];
 
   final folded = s
       .replaceAll('\u0103', 'a')
@@ -1163,7 +1170,14 @@ class _TraditionalTextileBandPainter extends CustomPainter {
   _TraditionalTextileBandPainter(this.theme);
 
   @override
-  void paint(Canvas canvas, Size size) {
+  void paint(Canvas canvas, Size size) => paintTextileBand(canvas, size, theme);
+
+  @override
+  bool shouldRepaint(covariant _TraditionalTextileBandPainter oldDelegate) => oldDelegate.theme != theme;
+}
+
+/// Banda brodată, desenată direct (și în notificarea playerului).
+void paintTextileBand(Canvas canvas, Size size, CostumeButtonTheme theme) {
     final bg = Paint()..color = theme.background;
     canvas.drawRect(Offset.zero & size, bg);
 
@@ -1212,10 +1226,6 @@ class _TraditionalTextileBandPainter extends CustomPainter {
       canvas.drawPath(d, accent);
       canvas.drawCircle(Offset(x + 7, cy), 1.3, sec);
     }
-  }
-
-  @override
-  bool shouldRepaint(covariant _TraditionalTextileBandPainter oldDelegate) => oldDelegate.theme != theme;
 }
 
 /// Visual miniature traditional costume illustration rendered in Flutter Canvas,
@@ -1564,6 +1574,29 @@ class TraditionalCostumeBanner extends StatelessWidget {
   }
 }
 
+/// Costum pentru o țară fără costum în portal: culorile temei ei și un ornament
+/// ales după codul țării (mereu același). [CostumeButtonTheme.costumeId] e gol.
+CostumeButtonTheme costumeFromCountryTheme(CountryTheme t) {
+  final dark = Color.alphaBlend(t.accentColor.withValues(alpha: 0.30), const Color(0xFF17120F));
+  final light = Color.lerp(t.accentColor, Colors.white, 0.55)!;
+  const motifs = ['tree', 'star', 'lozenge'];
+  final code = t.id.split('_').last;
+  return CostumeButtonTheme(
+    country: code,
+    costumeId: '',
+    costumeName: '',
+    nativeName: '',
+    background: dark,
+    foreground: const Color(0xFFFFFBF2),
+    accent: light,
+    accentForeground: const Color(0xFF1B1410),
+    secondary: t.accentColor,
+    border: light,
+    pattern: 'stitch',
+    motif: motifs[code.codeUnits.fold<int>(0, (a, b) => a + b) % motifs.length],
+  );
+}
+
 /// Singleton read-only store keeping MusicSync's button themes synchronized
 /// with the traditional costumes chosen in Unified Portal & Ethnic House.
 class CostumeThemeStore extends ChangeNotifier {
@@ -1583,7 +1616,12 @@ class CostumeThemeStore extends ChangeNotifier {
   /// (e.g. 'bosnia', 'grecia', 'turcia', 'central asia') or display name.
   CostumeButtonTheme? forTheme(String themeId, {String? themeName}) {
     final cid = normalizePortalCountryId(themeId) ?? normalizePortalCountryId(themeName);
-    if (cid == null) return null;
+    if (cid == null) {
+      // o țară adăugată de utilizator (sau o temă comună): fără costum în
+      // portal, butoanele ei se brodează din propriile culori
+      final own = appThemes[themeId];
+      return own == null ? null : costumeFromCountryTheme(own);
+    }
     return _themes[cid] ?? kDefaultCostumeButtonThemes[cid];
   }
 

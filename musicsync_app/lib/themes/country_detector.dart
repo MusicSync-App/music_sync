@@ -15,7 +15,10 @@ const Map<String, String> kCountryCodeToTheme = {
   'IR': 'iran',
   'AZ': 'azerbaidjan',
   'BA': 'bosnia',
-  'RS': 'bosnia',
+  'RS': 'serbia',
+  'RO': 'romania',
+  'MD': 'romania',
+  'GE': 'georgia',
   'HR': 'bosnia',
   'ME': 'bosnia',
   'MK': 'bosnia',
@@ -120,7 +123,17 @@ const Map<String, List<String>> _keywords = {
   ],
   'bosnia': [
     'bosnia', 'bosna', 'bosansk', 'sevdah', 'sevdalink', 'balkan', 'yugo', 'jugo', 'ex-yu', 'exyu',
-    'srpsk', 'hrvatsk', 'narodn', 'turbo ?folk', 'sarajevo', 'beograd', 'zagreb',
+    'hrvatsk', 'narodn', 'turbo ?folk', 'sarajevo', 'zagreb',
+  ],
+  'serbia': [
+    'serbia', 'serbian', 'srbij', 'srpsk', 'sarbeasc', 'sârbeasc', 'beograd', 'србиј', 'српск', 'београд', 'kolo',
+  ],
+  'romania': [
+    'romania', 'românia', 'romanian', 'romanesc', 'românesc', 'romaneasc', 'româneasc', 'manele', 'muzica populara',
+    'muzică populară', 'populara', 'populară', 'etno', 'lautar', 'lăutar', 'hora', 'horă', 'colinde', 'colind', 'bucuresti', 'bucurești',
+  ],
+  'georgia': [
+    'georgian', 'sakartvelo', 'gruzin', 'georgiana', 'georgiană', 'tbilisi', 'suliko', 'ქართ', 'საქართ', 'თბილის',
   ],
   'central asia': [
     'kazakh', 'qazaq', 'uzbek', 'oʻzbek', "o'zbek", 'kyrgyz', 'tajik', 'turkmen', 'türkmen',
@@ -135,6 +148,8 @@ final Map<String, List<RegExp>> _keywordPatterns = {
 
 // Semnale după alfabet / litere specifice unei limbi.
 final RegExp _greekScript = RegExp(r'[Ͱ-Ͽἀ-῿]');
+final RegExp _georgianScript = RegExp(r'[\u10A0-\u10FF]');
+final RegExp _romanianLetters = RegExp(r'[ăĂțȚșȘ]');
 final RegExp _armenianScript = RegExp(r'[԰-֏]');
 final RegExp _arabicScript = RegExp(r'[؀-ۿ]');
 final RegExp _soraniLetters = RegExp(r'[ڕڵێۆە]');
@@ -147,23 +162,38 @@ final RegExp _centralAsianCyrillic = RegExp(r'[әғқңөұүһіӘҒҚҢӨҰҮ�
 
 /// Țara indicată de alfabetul/literele dintr-un text, sau null.
 String? _scriptSignal(String text) {
+  final id = _scriptTheme(text);
+  return id == null ? null : themeOwner(id);
+}
+
+String? _scriptTheme(String text) {
   if (_greekScript.hasMatch(text)) return 'grecia';
   if (_armenianScript.hasMatch(text)) return 'armenia';
+  if (_georgianScript.hasMatch(text)) return 'georgia';
   if (_arabicScript.hasMatch(text)) {
     return _soraniLetters.hasMatch(text) ? 'kurdistan' : 'iran';
   }
   if (_azeriLetters.hasMatch(text)) return 'azerbaidjan';
   if (_kurmanjiLetters.hasMatch(text)) return 'kurdistan';
   if (_turkishLetters.hasMatch(text)) return 'turcia';
-  if (_exYuLatin.hasMatch(text) || _exYuCyrillic.hasMatch(text)) return 'bosnia';
+  if (_exYuCyrillic.hasMatch(text)) return 'serbia';
+  if (_exYuLatin.hasMatch(text)) return 'bosnia';
+  if (_romanianLetters.hasMatch(text)) return 'romania';
   if (_centralAsianCyrillic.hasMatch(text)) return 'central asia';
   return null;
+}
+
+/// Țara adăugată de utilizator (sau comună) ține locul temei incluse a aceleiași țări.
+String themeOwner(String themeId) {
+  const own = {'romania': 'RO', 'serbia': 'RS', 'georgia': 'GE'};
+  final code = own[themeId];
+  return code == null ? themeId : themeForCountryCode(code);
 }
 
 Set<String> _keywordHits(String text) {
   final hits = <String>{};
   _keywordPatterns.forEach((themeId, patterns) {
-    if (patterns.any((r) => r.hasMatch(text))) hits.add(themeId);
+    if (patterns.any((r) => r.hasMatch(text))) hits.add(themeOwner(themeId));
   });
   final userCountries = <String>{};
   for (final rule in _customRules.values) {
