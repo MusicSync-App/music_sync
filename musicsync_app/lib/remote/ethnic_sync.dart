@@ -148,6 +148,9 @@ class EthnicSync {
   static Future<Map<String, dynamic>?> fetchCostumeThemes() async {
     http.Response? res = await _call('GET', '/api/hub/costumes');
     if (res == null) {
+      // Conectat, dar serverul sau Google nu raspund: raman costumele stiute,
+      // nu cele implicite
+      if ((await SharedPreferences.getInstance()).getString('user_logged_email') != null) return null;
       // Neconectat la Google -> citire public? (GET) a costumelor implicite
       try {
         res = await http
