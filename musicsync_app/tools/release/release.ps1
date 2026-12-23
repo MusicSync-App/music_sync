@@ -129,7 +129,7 @@ if (Test-Path $ApkPath) {
     Write-Plan "no APK at $ApkPath; using placeholder sha256/size"
 }
 
-$apkUrl = "https://github.com/$Repo/releases/download/$tag/app-release.apk"
+$apkUrl = "https://github.com/$Repo/releases/download/$([uri]::EscapeDataString($tag))/app-release.apk"
 $version = [ordered]@{
     versionCode  = $newCode
     versionName  = $newName
