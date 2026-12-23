@@ -30,10 +30,10 @@ LATIN = [chr(c) for c in range(32, 127)] + list('ıđĐæßñÑàèùìòåøœ�
 # what a Latin letter becomes: "latin native latin native ..."
 def pairs(s): s = s.split(); return dict(zip(s[::2], s[1::2]))
 CULTURES = {
-    'romania': dict(src='monomakh', slant=0, map=pairs('a а e є i ї ı ї o о n н w ѡ z з A А E Є O Ѻ N И M М T Т I І Y Ѵ W Ѡ Z З K К')),
+    'romania': dict(src='monomakh', slant=0, map=pairs('a а e є i ї ı ї o о n н w ѡ A А O Ѻ M М T Т I І W Ѡ K К')),
     'serbia': dict(src='ruslandisplay', map=pairs('')),
     'bosnia': dict(src='almendra', map=pairs('')),
-    'greece': dict(src='gfsneohellenic', map=pairs('a α e ε i ι ı ι o ο u υ n η m μ d δ b β p ρ k κ t τ v ν w ω x χ y γ s σ E Σ D Δ A Α L Λ O Θ X Χ')),
+    'greece': dict(src='gfsneohellenic', map=pairs('a α e ε i ι ı ι o ο u υ n η m μ d δ b β p ρ k κ t τ v ν w ω x χ y γ s σ D Δ A Α O Θ X Χ')),
     'georgia': dict(src='notoserifgeorgian', wght=700, map=pairs('b ხ d ძ g გ h ჩ o ი y ყ z ზ q ფ j ჟ 3 ვ S Ⴝ X Ⴟ U Ⴎ C Ⴀ Q Ⴍ Y Ⴤ O Ⴔ L Ⴑ H Ⴙ')),
     'armenia': dict(src='notoserifarmenian', wght=700, map=pairs('n ո u ս h հ o օ g ց q զ j յ ȷ յ l լ f ֆ d ժ t է S Տ L Լ U Ս O Օ E Ե P Բ Z Ձ Q Ք B Ֆ')),
     'turkey': dict(src='rakkas', nuqta=True, map={}),

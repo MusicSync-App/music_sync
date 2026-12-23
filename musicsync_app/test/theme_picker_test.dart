@@ -7,6 +7,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:musicsync_app/main.dart';
+import 'package:musicsync_app/themes/app_themes.dart';
 import 'package:musicsync_app/themes/costume_button_theme.dart';
 import 'package:musicsync_app/themes/culture_style.dart';
 import 'package:musicsync_app/themes/theme_provider.dart';
@@ -70,6 +71,39 @@ void main() {
     ));
     for (final t in timers) {
       t.cancel();
+    }
+  });
+
+  testWidgets('the full name of the user is seen in every culture, also with large text on a narrow phone', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    for (final f in kCultureFonts.values) {
+      await tester.runAsync((FontLoader(f.family)..addFont(Future.value(ByteData.sublistView(File(f.asset).readAsBytesSync())))).load);
+    }
+    tester.view.physicalSize = const Size(1080, 2340);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final provider = ThemeProvider();
+    for (final id in appThemes.keys.toList()) {
+      provider.switchTheme(id);
+      for (final name in ['Eric Ratiu', 'Alexandrina Constantinescu-Popovici']) {
+        await tester.pumpWidget(MaterialApp(
+          key: ValueKey('$id$name'),
+          theme: provider.themeData,
+          builder: (context, child) => MediaQuery(data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1.3)), child: child!),
+          home: Builder(builder: (context) => Scaffold(
+            appBar: AppBar(
+              toolbarHeight: HubTitle.barHeight(context),
+              title: HubTitle(userName: name),
+              actions: [IconButton(icon: const Icon(Icons.palette_outlined), onPressed: () {}), IconButton(icon: const Icon(Icons.more_vert), onPressed: () {}), const SizedBox(width: 4)],
+            ),
+          )),
+        ));
+        expect(tester.takeException(), isNull, reason: '$id $name');
+        final text = tester.getRect(find.text(name));
+        expect(text.right, lessThanOrEqualTo(tester.getRect(find.byType(IconButton).first).left), reason: '$id: $name runs under the buttons');
+        expect(text.bottom, lessThanOrEqualTo(tester.getRect(find.byType(AppBar)).bottom), reason: '$id: $name falls out of the bar');
+        expect(tester.renderObject<RenderParagraph>(find.text(name)).didExceedMaxLines, isFalse, reason: id);
+      }
     }
   });
 }

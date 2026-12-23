@@ -8,7 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../remote/ethnic_sync.dart';
 import 'app_themes.dart' show CountryTheme, appThemes;
 
-const String _kCostumeThemesPrefsKey = 'ms_synced_costume_button_themes_v2';
+const String _kCostumeThemesPrefsKey = 'ms_synced_costume_button_themes_v3';
 
 /// Maps a MusicSync theme ID or display name (Romanian, English, or native)
 /// to the canonical Unified Portal / Ethnic House country ID.
@@ -105,6 +105,12 @@ class CostumeButtonTheme {
   final Color border;
   final String pattern; // 'braid' | 'stitch' | 'stripes'
   final String motif; // 'tree' | 'star' | 'lozenge' | ...
+
+  /// The costume's own ornament and the weave of its cloth, designed once for
+  /// all three apps (ethnicFramework packages/game/public/js/costume-theme.js).
+  /// Empty: read from the pattern, the motif and the country.
+  final String ornament;
+  final String texture; // '' | 'pleats' | 'bands' | 'stripes' | 'ikat' | 'check'
   final String garmentCut; // 'skirt' | 'robe' | 'trousers' | 'foustanella'
   final String? garmentHead; // 'fez' | 'farion' | 'papakhi' | 'doppi' | ...
   final bool garmentApron;
@@ -128,6 +134,8 @@ class CostumeButtonTheme {
     required this.border,
     required this.pattern,
     this.motif = 'lozenge',
+    this.ornament = '',
+    this.texture = '',
     this.garmentCut = 'skirt',
     this.garmentHead,
     this.garmentApron = true,
@@ -156,6 +164,7 @@ class CostumeButtonTheme {
   /// Resolves the specific ornamental embroidery style for this costume so
   /// each country's buttons look unmistakably crafted from its folk dress.
   String get effectiveOrnament {
+    if (ornament.isNotEmpty) return ornament;
     if (pattern == 'stripes' || garmentStyle == 'striped') return 'stripes';
     if (motif == 'tree') return 'tree';
     if (motif == 'star') return 'star';
@@ -196,6 +205,12 @@ class CostumeButtonTheme {
         return 'Jelek gold soutache';
       case 'stripes':
         return 'Woven ikat / striped hem';
+      case 'fringe':
+        return 'Coins & long fringes';
+      case 'rose':
+        return 'Embroidered flowers';
+      case 'wave':
+        return 'Waves of the islands';
       default:
         return 'Folk cross-stitch';
     }
@@ -241,6 +256,8 @@ class CostumeButtonTheme {
       border: brd,
       pattern: '${bt['pattern'] ?? fallback?.pattern ?? 'stitch'}',
       motif: '${bt['motif'] ?? fallback?.motif ?? 'lozenge'}',
+      ornament: '${bt['ornament'] ?? ''}',
+      texture: '${bt['texture'] ?? ''}',
       garmentCut: '${g['cut'] ?? fallback?.garmentCut ?? 'skirt'}',
       garmentHead: g.containsKey('head') ? g['head'] as String? : fallback?.garmentHead,
       garmentApron: g['apron'] is bool ? g['apron'] as bool : (fallback?.garmentApron ?? true),
@@ -272,6 +289,8 @@ class CostumeButtonTheme {
       border: _parseHexColor(m['border'] as String?, fallback?.border ?? const Color(0xFFC9A13B)),
       pattern: '${m['pattern'] ?? fallback?.pattern ?? 'stitch'}',
       motif: '${m['motif'] ?? fallback?.motif ?? 'lozenge'}',
+      ornament: '${m['ornament'] ?? ''}',
+      texture: '${m['texture'] ?? ''}',
       garmentCut: '${m['garmentCut'] ?? fallback?.garmentCut ?? 'skirt'}',
       garmentHead: m.containsKey('garmentHead') ? m['garmentHead'] as String? : fallback?.garmentHead,
       garmentApron: m['garmentApron'] is bool ? m['garmentApron'] as bool : (fallback?.garmentApron ?? true),
@@ -297,6 +316,8 @@ class CostumeButtonTheme {
         'border': _toHexColor(border),
         'pattern': pattern,
         'motif': motif,
+        'ornament': ornament,
+        'texture': texture,
         'garmentCut': garmentCut,
         'garmentHead': garmentHead,
         'garmentApron': garmentApron,
@@ -322,6 +343,8 @@ class CostumeButtonTheme {
       other.border == border &&
       other.pattern == pattern &&
       other.motif == motif &&
+      other.ornament == ornament &&
+      other.texture == texture &&
       other.garmentCut == garmentCut &&
       other.garmentHead == garmentHead &&
       other.garmentApron == garmentApron &&
@@ -700,6 +723,8 @@ class TraditionalButtonBorder extends OutlinedBorder {
     final lightFill = theme.background.computeLuminance() > 0.5;
     final metallic = (overrideBorderColor ?? (lightFill ? theme.border : theme.accent)).withValues(alpha: trimAlpha);
 
+    if (theme.texture.isNotEmpty && !subtle && !compact) _paintTexture(canvas, rect);
+
     // 1. Outer woven/embroidered border frame
     final outerStroke = subtle ? 1.5 : 2.1;
     final outerPaint = Paint()
@@ -726,6 +751,15 @@ class TraditionalButtonBorder extends OutlinedBorder {
     }
 
     switch (ornament) {
+      case 'fringe':
+        _paintFringe(canvas, rect, accentColor, secColor, metallic);
+        break;
+      case 'rose':
+        _paintRoses(canvas, rect, accentColor, secColor);
+        break;
+      case 'wave':
+        _paintWaves(canvas, rect, accentColor, secColor);
+        break;
       case 'meander':
         _paintMeander(canvas, rect, outerColor, accentColor, secColor);
         break;
@@ -822,7 +856,7 @@ class TraditionalButtonBorder extends OutlinedBorder {
 
   /// Greece: crisp Greek meander (key) fretwork along top/bottom + foustanella pleat ridges
   void _paintMeander(Canvas canvas, Rect rect, Color outerColor, Color accentColor, Color secColor) {
-    if (!subtle && theme.garmentCut == 'foustanella') {
+    if (!subtle && theme.texture.isEmpty && theme.garmentCut == 'foustanella') {
       canvas.save();
       canvas.clipRRect(_rrect(rect, 2.0));
       final pleatPaint = Paint()
@@ -1102,6 +1136,122 @@ class TraditionalButtonBorder extends OutlinedBorder {
     }
   }
 
+  /// The weave of the cloth, faint: the letters stand on it.
+  void _paintTexture(Canvas canvas, Rect rect) {
+    canvas.save();
+    canvas.clipRRect(_rrect(rect, 2));
+    final k = theme.background.computeLuminance() > 0.5 ? 0.13 : 0.2;
+    Paint thread(Color c, double a) => Paint()..color = c.withValues(alpha: a);
+    void columns(double period, void Function(double x) draw) {
+      for (double x = rect.left + 12 - period; x < rect.right; x += period) {
+        draw(x);
+      }
+    }
+
+    switch (theme.texture) {
+      case 'pleats':
+        columns(9, (x) => canvas.drawRect(Rect.fromLTWH(x, rect.top, 1, rect.height), thread(theme.secondary, k)));
+      case 'stripes':
+        columns(12, (x) => canvas.drawRect(Rect.fromLTWH(x, rect.top, 5, rect.height), thread(theme.accent, k)));
+      case 'bands':
+        for (double y = rect.top; y < rect.bottom; y += 11) {
+          canvas.drawRect(Rect.fromLTWH(rect.left, y, rect.width, 4), thread(theme.secondary, 0.42));
+          canvas.drawRect(Rect.fromLTWH(rect.left, y + 5.5, rect.width, 1.6), thread(theme.accent, 0.3));
+        }
+      case 'check':
+        var i = 0;
+        columns(8, (x) {
+          for (double y = rect.top + (i.isEven ? 0 : 8); y < rect.bottom; y += 16) {
+            canvas.drawRect(Rect.fromLTWH(x, y, 8, 8), thread(theme.accent, k * 0.8));
+          }
+          i++;
+        });
+      case 'ikat':
+        columns(14, (x) {
+          for (double y = rect.top - 4; y < rect.bottom; y += 14) {
+            canvas.drawPath(
+              Path()
+                ..moveTo(x + 7, y)
+                ..lineTo(x + 12, y + 7)
+                ..lineTo(x + 7, y + 14)
+                ..lineTo(x + 2, y + 7)
+                ..close(),
+              thread(theme.secondary, 0.34),
+            );
+          }
+        });
+    }
+    canvas.restore();
+  }
+
+  /// Banat's opreg, Metsovo's apron, the zeybek's oya: a chain of coins above, long fringes below
+  void _paintFringe(Canvas canvas, Rect rect, Color accentColor, Color secColor, Color metallic) {
+    canvas.drawRRect(
+      _rrect(rect, 4.0),
+      Paint()
+        ..color = metallic.withValues(alpha: subtle ? 0.35 : 0.6)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 0.9,
+    );
+    final thread = Paint()
+      ..color = accentColor
+      ..strokeWidth = 1.1
+      ..strokeCap = StrokeCap.round;
+    final m = math.max(14.0, borderRadius + 1);
+    for (double x = rect.left + m; x <= rect.right - m; x += 4) {
+      canvas.drawLine(Offset(x, rect.bottom - 3), Offset(x, rect.bottom - 8.5), thread);
+    }
+    for (double x = rect.left + m; x <= rect.right - m; x += 10) {
+      canvas.drawCircle(Offset(x, rect.top + 4.4), 1.9, Paint()..color = metallic);
+      canvas.drawCircle(Offset(x, rect.top + 4.4), 0.8, Paint()..color = secColor);
+    }
+    _drawSideRosettes(canvas, rect, metallic, secColor);
+  }
+
+  /// Oltenia's flowers, Abyaneh's roses, the bindall\u0131's branches
+  void _paintRoses(Canvas canvas, Rect rect, Color accentColor, Color secColor) {
+    final petal = Paint()..color = accentColor;
+    final leaf = Paint()..color = secColor;
+    final heart = Paint()..color = theme.background;
+    final m = math.max(17.0, borderRadius + 2);
+    for (double x = rect.left + m; x <= rect.right - m; x += 16) {
+      for (final y in [rect.top + 5.0, rect.bottom - 5.0]) {
+        canvas.drawCircle(Offset(x - 5.2, y), 1.2, leaf);
+        canvas.drawCircle(Offset(x + 5.2, y), 1.2, leaf);
+        for (int i = 0; i < 5; i++) {
+          final a = i * 2 * math.pi / 5 - math.pi / 2;
+          canvas.drawCircle(Offset(x + math.cos(a) * 1.9, y + math.sin(a) * 1.9), 1.35, petal);
+        }
+        canvas.drawCircle(Offset(x, y), 0.9, heart);
+      }
+    }
+    _drawSideRosettes(canvas, rect, accentColor, secColor);
+  }
+
+  /// The Cyclades: a running wave along both edges
+  void _paintWaves(Canvas canvas, Rect rect, Color accentColor, Color secColor) {
+    final line = Paint()
+      ..color = accentColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.3
+      ..strokeCap = StrokeCap.round;
+    final m = math.max(14.0, borderRadius);
+    for (final top in [true, false]) {
+      final y = top ? rect.top + 7 : rect.bottom - 7;
+      final d = top ? -1.0 : 1.0;
+      final path = Path();
+      for (double x = rect.left + m; x + 12 <= rect.right - m; x += 12) {
+        path
+          ..moveTo(x, y)
+          ..cubicTo(x + 5, y, x + 3.5, y + d * 5, x + 8, y + d * 3.6)
+          ..moveTo(x, y)
+          ..lineTo(x + 12, y);
+      }
+      canvas.drawPath(path, line);
+    }
+    _drawSideRosettes(canvas, rect, accentColor, secColor);
+  }
+
   void _drawSideRosettes(Canvas canvas, Rect rect, Color fillCol, Color ringCol) {
     if (subtle || rect.height < 28) return;
     final dot = Paint()..color = fillCol;
@@ -1190,7 +1340,7 @@ void paintTextileBand(Canvas canvas, Size size, CostumeButtonTheme theme) {
     final cy = size.height / 2;
     final ornament = theme.effectiveOrnament;
 
-    if (ornament == 'stripes') {
+    if (ornament == 'stripes' || theme.texture == 'bands') {
       for (double x = 0; x < size.width; x += 18) {
         canvas.drawRect(Rect.fromLTWH(x, 1.5, 5, size.height - 3), accent);
         canvas.drawRect(Rect.fromLTWH(x + 7, 1.5, 3, size.height - 3), sec);

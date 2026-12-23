@@ -21,7 +21,7 @@ class CostumeNotification {
   static const String _kEnabled = 'costume_notification_enabled';
 
   /// Crește la schimbarea desenelor: fișierele din versiunea veche se refac.
-  static const int _version = 1;
+  static const int _version = 2;
 
   static final ValueNotifier<bool> enabled = ValueNotifier(true);
   static CostumeButtonTheme? _wanted;

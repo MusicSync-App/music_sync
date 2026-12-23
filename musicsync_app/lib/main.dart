@@ -679,7 +679,7 @@ class AutoThemeBinder extends StatefulWidget {
   State<AutoThemeBinder> createState() => _AutoThemeBinderState();
 }
 
-class _AutoThemeBinderState extends State<AutoThemeBinder> {
+class _AutoThemeBinderState extends State<AutoThemeBinder> with WidgetsBindingObserver {
   final GlobalAudioState _audio = GlobalAudioState.instance;
   String? _lastSourceKey;
 
@@ -687,12 +687,20 @@ class _AutoThemeBinderState extends State<AutoThemeBinder> {
   void initState() {
     super.initState();
     _audio.addListener(_onAudioChanged);
+    WidgetsBinding.instance.addObserver(this);
   }
 
   @override
   void dispose() {
     _audio.removeListener(_onAudioChanged);
+    WidgetsBinding.instance.removeObserver(this);
     super.dispose();
+  }
+
+  /// Înapoi în aplicație: poate s-a ales alt costum în Ethnic House sau în portal.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) unawaited(CostumeThemeStore.instance.sync());
   }
 
   Future<void> _onAudioChanged() async {
@@ -1209,22 +1217,9 @@ class _MainHubScreenState extends State<MainHubScreen> with WidgetsBindingObserv
     return Scaffold(
       backgroundColor: currentCountryTheme.scaffoldBackground,
       appBar: AppBar(
-        title: const FitTitle("MusicSync Hub"),
+        toolbarHeight: HubTitle.barHeight(context),
+        title: HubTitle(userName: (_userName ?? '').trim().isNotEmpty ? _userName : _userEmail),
         actions: [
-          if (_userEmail != null && _userEmail!.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8.0),
-              child: Center(
-                child: Chip(
-                  avatar: const Icon(Icons.person, size: 16),
-                  label: Text(
-                    // doar prenumele: lângă el trebuie să încapă și titlul
-                    (_userName ?? _userEmail!).trim().split(RegExp(r'[ @]')).first,
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)
-                  ),
-                ),
-              ),
-            ),
           IconButton(
             icon: const Icon(Icons.palette_outlined),
             onPressed: _showThemePicker,
@@ -1412,6 +1407,43 @@ class _MainHubScreenState extends State<MainHubScreen> with WidgetsBindingObserv
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Titlul ecranului principal, cu numele întreg al utilizatorului pe rândul lui:
+/// lângă titlu și butoane nu încăpea cu literele late ale unor culturi sau cu
+/// textul mărit al telefonului. Ambele se micșorează, nu se taie.
+class HubTitle extends StatelessWidget {
+  final String? userName;
+  const HubTitle({super.key, this.userName});
+
+  /// Loc pentru două rânduri și cu textul telefonului mărit.
+  static double barHeight(BuildContext context) => max(kToolbarHeight, 12 + MediaQuery.textScalerOf(context).scale(46));
+
+  @override
+  Widget build(BuildContext context) {
+    final name = userName?.trim() ?? '';
+    if (name.isEmpty) return const FitTitle('MusicSync Hub');
+    final color = Theme.of(context).appBarTheme.foregroundColor;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const FitTitle('MusicSync Hub'),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.person, size: 15, color: color),
+              const SizedBox(width: 4),
+              Text(name, maxLines: 1, style: cultureText(CultureStyle.of(context), TextStyle(fontSize: 14, color: color))),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
